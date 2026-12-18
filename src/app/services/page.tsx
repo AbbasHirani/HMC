@@ -136,15 +136,27 @@ const FAQS = [
 ];
 
 export default async function ServicesPage() {
-  let repairJobs: { id: string; title: string; description: string | null; tag: string | null; imageUrl: string | null }[] = [];
+  let repairJobs: {
+    id: string;
+    title: string;
+    description: string | null;
+    tag: string | null;
+    imageUrl: string | null;
+    beforeImageUrl: string | null;
+  }[] = [];
   try {
-    const rows = await sql`SELECT id, title, description, tag, image_url FROM repair_jobs ORDER BY sort_order, created_at DESC`;
+    const rows = await sql`
+      SELECT * FROM repair_jobs
+      WHERE tag IS DISTINCT FROM 'chat-lead'
+      ORDER BY sort_order, created_at DESC
+    `;
     repairJobs = rows.map(r => ({
       id: r.id as string,
       title: r.title as string,
       description: (r.description as string | null) ?? null,
       tag: (r.tag as string | null) ?? null,
       imageUrl: (r.image_url as string | null) ?? null,
+      beforeImageUrl: (r.before_image_url as string | null) ?? null,
     }));
   } catch { /* table may not exist yet */ }
 
@@ -343,7 +355,7 @@ export default async function ServicesPage() {
 
       {/* REPAIR WORK SHOWCASE */}
       {repairJobs.length > 0 && (
-        <section className="section" style={{ background: 'var(--paper)', borderTop: '1px solid var(--line)' }}>
+        <section className="section" style={{ background: '#fff', borderTop: '1px solid var(--line)' }}>
           <div className="container">
             <div className="sec-head center">
               <span className="eyebrow">Our work</span>
@@ -352,15 +364,15 @@ export default async function ServicesPage() {
                 A look at equipment we&rsquo;ve repaired, reconditioned and returned to service for our customers.
               </p>
             </div>
-            <div style={{ marginTop: 44, padding: '0 28px' }}>
-              <RepairJobsCarousel jobs={repairJobs} />
+            <div style={{ marginTop: 38 }}>
+              <RepairJobsCarousel jobs={repairJobs} lang="en" />
             </div>
           </div>
         </section>
       )}
 
       {/* FAQ */}
-      <section className="section" style={{ borderTop: '1px solid var(--line)' }}>
+      <section className="section" style={{ background: 'var(--paper)', borderTop: '1px solid var(--line)' }}>
         <div className="container">
           <div className="sec-head center">
             <span className="eyebrow">Common questions</span>

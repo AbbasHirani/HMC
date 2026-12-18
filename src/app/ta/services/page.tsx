@@ -114,15 +114,27 @@ const FAQS = [
 ];
 
 export default async function TamilServicesPage() {
-  let repairJobs: { id: string; title: string; description: string | null; tag: string | null; imageUrl: string | null }[] = [];
+  let repairJobs: {
+    id: string;
+    title: string;
+    description: string | null;
+    tag: string | null;
+    imageUrl: string | null;
+    beforeImageUrl: string | null;
+  }[] = [];
   try {
-    const rows = await sql`SELECT id, title, description, tag, image_url FROM repair_jobs ORDER BY sort_order, created_at DESC`;
+    const rows = await sql`
+      SELECT * FROM repair_jobs
+      WHERE tag IS DISTINCT FROM 'chat-lead'
+      ORDER BY sort_order, created_at DESC
+    `;
     repairJobs = rows.map(r => ({
       id: r.id as string,
       title: r.title as string,
       description: (r.description as string | null) ?? null,
       tag: (r.tag as string | null) ?? null,
       imageUrl: (r.image_url as string | null) ?? null,
+      beforeImageUrl: (r.before_image_url as string | null) ?? null,
     }));
   } catch { /* table may not exist yet */ }
 
@@ -277,21 +289,21 @@ export default async function TamilServicesPage() {
 
       {/* REPAIR WORK SHOWCASE */}
       {repairJobs.length > 0 && (
-        <section className="section" style={{ background: 'var(--paper)', borderTop: '1px solid var(--line)' }}>
+        <section className="section" style={{ background: '#fff', borderTop: '1px solid var(--line)' }}>
           <div className="container">
             <div className="sec-head center">
               <span className="eyebrow">எங்கள் வேலை</span>
               <h2>சமீபத்திய பழுது &amp; மறுசீரமைப்பு வேலைகள்</h2>
             </div>
-            <div style={{ marginTop: 44, padding: '0 28px' }}>
-              <RepairJobsCarousel jobs={repairJobs} />
+            <div style={{ marginTop: 38 }}>
+              <RepairJobsCarousel jobs={repairJobs} lang="ta" />
             </div>
           </div>
         </section>
       )}
 
       {/* FAQ */}
-      <section className="section" style={{ borderTop: '1px solid var(--line)' }}>
+      <section className="section" style={{ background: 'var(--paper)', borderTop: '1px solid var(--line)' }}>
         <div className="container">
           <div className="sec-head center">
             <span className="eyebrow">அடிக்கடி கேட்கப்படும்</span>

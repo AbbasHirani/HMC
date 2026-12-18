@@ -39,10 +39,14 @@ export async function POST(req: NextRequest) {
       tag TEXT,
       image_url TEXT,
       image_public_id TEXT,
+      before_image_url TEXT,
+      before_image_public_id TEXT,
       sort_order INTEGER DEFAULT 0,
       created_at TIMESTAMPTZ DEFAULT NOW()
     )
   `;
+  await sql`ALTER TABLE repair_jobs ADD COLUMN IF NOT EXISTS before_image_url TEXT`;
+  await sql`ALTER TABLE repair_jobs ADD COLUMN IF NOT EXISTS before_image_public_id TEXT`;
   await sql`
     CREATE TABLE IF NOT EXISTS use_cases (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

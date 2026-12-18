@@ -27,6 +27,8 @@ export default async function EditRepairJobPage({ params }: { params: Promise<{ 
             order: (j.sort_order as number) ?? 0,
             imageUrl: (j.image_url as string) ?? '',
             imagePublicId: (j.image_public_id as string) ?? '',
+            beforeImageUrl: (j.before_image_url as string) ?? '',
+            beforeImagePublicId: (j.before_image_public_id as string) ?? '',
           }}
         />
       </div>

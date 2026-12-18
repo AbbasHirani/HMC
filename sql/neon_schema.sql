@@ -117,15 +117,19 @@ CREATE INDEX IF NOT EXISTS idx_product_use_cases_use_case_id ON product_use_case
 -- ─── Workshop & leads ────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS repair_jobs (
-  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  title           TEXT NOT NULL,
-  description     TEXT,
-  tag             TEXT,
-  image_url       TEXT,
-  image_public_id TEXT,
-  sort_order      INTEGER DEFAULT 0,
-  created_at      TIMESTAMPTZ DEFAULT now()
+  id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title                  TEXT NOT NULL,
+  description            TEXT,
+  tag                    TEXT,
+  image_url              TEXT,
+  image_public_id        TEXT,
+  before_image_url       TEXT,
+  before_image_public_id TEXT,
+  sort_order             INTEGER DEFAULT 0,
+  created_at             TIMESTAMPTZ DEFAULT now()
 );
+ALTER TABLE repair_jobs ADD COLUMN IF NOT EXISTS before_image_url TEXT;
+ALTER TABLE repair_jobs ADD COLUMN IF NOT EXISTS before_image_public_id TEXT;
 
 -- source: 'quote' (form) | 'whatsapp' | 'call' (click logs) | 'chat' (assistant)
 -- status: 'new' | 'contacted' | 'closed'

@@ -337,7 +337,7 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        // ── Save REPAIR job ────────────────────────────────────────────────
+        // ── Save REPAIR lead into private enquiries inbox ──────────────────
         if (stripper.repairs.length > 0) {
           try {
             const repair  = JSON.parse(stripper.repairs[0]);
@@ -346,17 +346,18 @@ export async function POST(req: NextRequest) {
             const problem = String(repair.problem ?? '').trim();
             const name    = String(repair.name    ?? '').trim();
             if (phone.replace(/\D/g, '').length >= 7) {
-              const title = product
-                ? `Repair: ${product}${name ? ` (${name})` : ''}`
-                : `Repair request${name ? ` from ${name}` : ''}`;
-              const description = [
-                problem && `Problem: ${problem}`,
-                phone   && `Phone: ${phone}`,
-                name    && `Customer: ${name}`,
-              ].filter(Boolean).join('\n');
+              const productLabel = product ? `Repair: ${product}` : 'Workshop Repair Request';
+              const message = problem ? `Repair issue: ${problem}` : 'Repair request via Hira chat';
               await sql`
-                INSERT INTO repair_jobs (title, description, tag)
-                VALUES (${title.slice(0, 300)}, ${description.slice(0, 4000)}, ${'chat-lead'})
+                INSERT INTO enquiries (product_name, product_slug, name, phone, message, source)
+                VALUES (
+                  ${productLabel.slice(0, 300)},
+                  ${null},
+                  ${name.slice(0, 200) || null},
+                  ${phone.slice(0, 50)},
+                  ${message.slice(0, 1000)},
+                  'chat'
+                )
               `;
             }
           } catch (err) {

@@ -47,7 +47,7 @@ export default function RecentlyViewed({ excludeSlug }: { excludeSlug?: string }
             >
               <div style={{ height: 130, background: '#f9fafb', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 10 }}>
                 {item.image
-                  ? <img src={cdn(item.image)} alt={item.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} loading="lazy" />
+                  ? <img src={cdn(item.image, 400)} alt={item.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} loading="lazy" />
                   : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{item.name}</span>}
               </div>
               <div style={{ padding: '12px 14px' }}>

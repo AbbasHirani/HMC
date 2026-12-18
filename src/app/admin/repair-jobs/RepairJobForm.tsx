@@ -25,7 +25,6 @@ export default function RepairJobForm({ mode, id, initial }: Props) {
   const [imagePublicId, setImagePublicId] = useState(initial?.imagePublicId ?? '');
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [deletedPublicId, setDeletedPublicId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -36,7 +35,6 @@ export default function RepairJobForm({ mode, id, initial }: Props) {
   }
 
   function removeImage() {
-    if (imagePublicId) setDeletedPublicId(imagePublicId);
     setImageUrl(''); setImagePublicId('');
     if (imagePreview) { URL.revokeObjectURL(imagePreview); setImagePreview(null); }
     setImageFile(null);
@@ -45,10 +43,6 @@ export default function RepairJobForm({ mode, id, initial }: Props) {
   async function save() {
     if (!title) { setError('Title is required.'); return; }
     setSaving(true); setError('');
-
-    if (deletedPublicId) {
-      await fetch('/api/upload', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ publicId: deletedPublicId }) });
-    }
 
     let finalImageUrl = imageUrl;
     let finalImagePublicId = imagePublicId;
@@ -59,11 +53,12 @@ export default function RepairJobForm({ mode, id, initial }: Props) {
       fd.append('folder', 'repair-jobs');
       fd.append('publicId', `repair-${Date.now()}`);
       const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      if (!res.ok) { setError('Photo upload failed.'); setSaving(false); return; }
       const data = await res.json();
       if (data.url) { finalImageUrl = data.url; finalImagePublicId = data.publicId; }
     }
 
-    const body = { title, description, tag, order: Number(order), imageUrl: finalImageUrl, imagePublicId: finalImagePublicId, deletedPublicId };
+    const body = { title, description, tag, order: Number(order), imageUrl: finalImageUrl, imagePublicId: finalImagePublicId };
     const url = mode === 'new' ? '/api/repair-jobs' : `/api/repair-jobs/${id}`;
     const method = mode === 'new' ? 'POST' : 'PUT';
     const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

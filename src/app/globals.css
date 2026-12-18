@@ -805,6 +805,16 @@ ul { list-style: none; }
 }
 .hc-p { margin: 0 0 7px; }
 .hc-p:last-child { margin-bottom: 0; }
+.hc-h { font-size: 13.5px; font-weight: 800; color: var(--navy); margin: 4px 0 6px; line-height: 1.3; }
+.hc-msg.user .hc-h { color: #fff; }
+.hc-code {
+  margin: 6px 0 8px; padding: 10px 12px; border-radius: 9px;
+  background: var(--paper); border: 1px solid var(--line);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px; line-height: 1.5; color: var(--ink);
+  white-space: pre-wrap; overflow-x: auto; user-select: all;
+}
+.hc-code:last-child { margin-bottom: 0; }
 .hc-list { margin: 4px 0 7px; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
 .hc-list li { margin: 0; }
 .hc-link { color: var(--orange); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }

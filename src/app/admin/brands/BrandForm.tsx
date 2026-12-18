@@ -30,7 +30,6 @@ export default function BrandForm({ mode, id, initial }: Props) {
   const [logoPublicId, setLogoPublicId] = useState(initial?.logoPublicId ?? '');
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
-  const [deletedPublicId, setDeletedPublicId] = useState<string | null>(null);
   const [description, setDescription] = useState(initial?.description ?? '');
   const [seoTitle, setSeoTitle] = useState(initial?.seo?.title ?? '');
   const [seoDescription, setSeoDescription] = useState(initial?.seo?.description ?? '');
@@ -105,7 +104,6 @@ export default function BrandForm({ mode, id, initial }: Props) {
   }
 
   function removeLogo() {
-    if (logoPublicId) setDeletedPublicId(logoPublicId);
     setLogoUrl('');
     setLogoPublicId('');
     if (logoPreview) { URL.revokeObjectURL(logoPreview); setLogoPreview(null); }
@@ -157,10 +155,6 @@ export default function BrandForm({ mode, id, initial }: Props) {
     if (!name || !slug) { setError('Name and slug are required.'); return; }
     setSaving(true); setError('');
 
-    if (deletedPublicId) {
-      await fetch('/api/upload', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ publicId: deletedPublicId }) });
-    }
-
     let finalLogoUrl = logoUrl;
     let finalLogoPublicId = logoPublicId;
 
@@ -170,6 +164,7 @@ export default function BrandForm({ mode, id, initial }: Props) {
       fd.append('folder', 'brands');
       fd.append('publicId', `brand-${slug}-${Date.now()}`);
       const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      if (!res.ok) { setError('Logo upload failed.'); setSaving(false); return; }
       const data = await res.json();
       if (data.url) { finalLogoUrl = data.url; finalLogoPublicId = data.publicId; }
     }

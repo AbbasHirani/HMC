@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { sql } from '@/lib/db';
 import { deleteFromCloudinary } from '@/lib/cloudinary';
 import { check, reqStr, optStr, optNum, optArrayMax } from '@/lib/validate';
@@ -31,47 +32,46 @@ export async function PUT(req: NextRequest, { params }: Params) {
   });
   if (err) return NextResponse.json({ error: err }, { status: 400 });
 
-  const existing = await sql`SELECT images, videos, slug FROM products WHERE id = ${id}`;
-  if (existing[0]?.images && Array.isArray(existing[0].images) && existing[0].images.length) {
-    const newIds = new Set((body.images ?? []).map((i: { publicId: string }) => i.publicId));
-    for (const img of existing[0].images as Array<{ publicId: string }>) {
-      if (!newIds.has(img.publicId)) await deleteFromCloudinary(img.publicId, 'image');
-    }
-  }
-  if (existing[0]?.videos && Array.isArray(existing[0].videos) && existing[0].videos.length) {
-    const incomingVideos = (body.videos ?? []) as Array<{ type: string; publicId?: string }>;
-    const newVideoIds = new Set(
-      incomingVideos.filter(v => v.type === 'cloudinary').map(v => v.publicId)
-    );
-    for (const vid of existing[0].videos as Array<{ type: string, publicId?: string }>) {
-      if (vid.type === 'cloudinary' && vid.publicId && !newVideoIds.has(vid.publicId)) {
-        await deleteFromCloudinary(vid.publicId, 'video');
-      }
-    }
-  }
-
-  await sql`
-    UPDATE products SET
-      slug = ${body.slug},
-      name = ${body.name},
-      description = ${body.desc ?? ''},
-      category_id = ${body.categoryId},
-      subcategory_id = ${body.subcategoryId},
-      category_slug = ${body.categorySlug},
-      subcategory_slug = ${body.subcategorySlug},
-      category_name = ${body.categoryName},
-      subcategory_name = ${body.subcategoryName},
-      price = ${body.price ?? null},
-      tag = ${body.tag ?? null},
-      featured = ${body.featured ?? false},
-      images = ${JSON.stringify(body.images ?? [])}::jsonb,
-      videos = ${JSON.stringify(body.videos ?? [])}::jsonb,
-      specs = ${JSON.stringify(body.specs ?? {})}::jsonb,
-      brand = ${body.brand ?? null},
-      seo = ${JSON.stringify(body.seo ?? {})}::jsonb,
-      updated_at = NOW()
-    WHERE id = ${id}
+  const existing = await sql`
+    SELECT images, videos, slug, brand, category_slug, subcategory_slug
+    FROM products WHERE id = ${id}
   `;
+  if (!existing[0]) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+  try {
+    await sql`
+      UPDATE products SET
+        slug = ${body.slug},
+        name = ${body.name},
+        description = ${body.desc ?? ''},
+        category_id = ${body.categoryId},
+        subcategory_id = ${body.subcategoryId},
+        category_slug = ${body.categorySlug},
+        subcategory_slug = ${body.subcategorySlug},
+        category_name = ${body.categoryName},
+        subcategory_name = ${body.subcategoryName},
+        price = ${body.price ?? null},
+        tag = ${body.tag ?? null},
+        featured = ${body.featured ?? false},
+        images = ${JSON.stringify(body.images ?? [])}::jsonb,
+        videos = ${JSON.stringify(body.videos ?? [])}::jsonb,
+        specs = ${JSON.stringify(body.specs ?? {})}::jsonb,
+        brand = ${body.brand ?? null},
+        seo = ${JSON.stringify(body.seo ?? {})}::jsonb,
+        updated_at = NOW()
+      WHERE id = ${id}
+    `;
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code;
+    if (code === '23505') {
+      return NextResponse.json({ error: 'A product with this slug already exists. Change the slug and try again.' }, { status: 409 });
+    }
+    if (code === '42703') {
+      return NextResponse.json({ error: 'Database schema is out of date — click "Run migration" on the Admin Dashboard and try again.' }, { status: 500 });
+    }
+    console.error('PUT /api/products/[id] DB error:', err);
+    return NextResponse.json({ error: 'Database error while updating product.' }, { status: 500 });
+  }
 
   await sql`DELETE FROM product_use_cases WHERE product_id = ${id}`;
   if (Array.isArray(body.useCaseIds) && body.useCaseIds.length) {
@@ -84,14 +84,47 @@ export async function PUT(req: NextRequest, { params }: Params) {
     }
   }
 
-  const { revalidatePath, revalidateTag } = await import('next/cache');
+  // Delete removed Cloudinary assets only after the DB update succeeds.
+  if (existing[0].images && Array.isArray(existing[0].images) && existing[0].images.length) {
+    const newIds = new Set((body.images ?? []).map((i: { publicId: string }) => i.publicId));
+    for (const img of existing[0].images as Array<{ publicId: string }>) {
+      if (img.publicId && !newIds.has(img.publicId)) await deleteFromCloudinary(img.publicId, 'image');
+    }
+  }
+  if (existing[0].videos && Array.isArray(existing[0].videos) && existing[0].videos.length) {
+    const incomingVideos = (body.videos ?? []) as Array<{ type: string; publicId?: string }>;
+    const newVideoIds = new Set(
+      incomingVideos.filter(v => v.type === 'cloudinary').map(v => v.publicId)
+    );
+    for (const vid of existing[0].videos as Array<{ type: string; publicId?: string }>) {
+      if (vid.type === 'cloudinary' && vid.publicId && !newVideoIds.has(vid.publicId)) {
+        await deleteFromCloudinary(vid.publicId, 'video');
+      }
+    }
+  }
+
   revalidateTag('products', 'max');
+  revalidateTag('use-cases', 'max');
   revalidatePath('/');
   revalidatePath('/catalogue');
   revalidatePath(`/product/${body.slug}`);
-  if (body.brand) revalidatePath(`/brand/${body.brand.toLowerCase()}`);
-  if (existing[0]?.slug && existing[0].slug !== body.slug) {
-    revalidatePath(`/product/${existing[0].slug}`);
+  if (body.categorySlug) revalidatePath(`/catalogue/${body.categorySlug}`);
+  if (body.categorySlug && body.subcategorySlug) {
+    revalidatePath(`/catalogue/${body.categorySlug}/${body.subcategorySlug}`);
+  }
+  if (body.brand) revalidatePath(`/brand/${String(body.brand).toLowerCase()}`);
+
+  const prevSlug = existing[0].slug as string | null;
+  const prevBrand = existing[0].brand as string | null;
+  const prevCat = existing[0].category_slug as string | null;
+  const prevSub = existing[0].subcategory_slug as string | null;
+  if (prevSlug && prevSlug !== body.slug) revalidatePath(`/product/${prevSlug}`);
+  if (prevBrand && prevBrand.toLowerCase() !== String(body.brand ?? '').toLowerCase()) {
+    revalidatePath(`/brand/${prevBrand.toLowerCase()}`);
+  }
+  if (prevCat && prevCat !== body.categorySlug) revalidatePath(`/catalogue/${prevCat}`);
+  if (prevCat && prevSub && (prevCat !== body.categorySlug || prevSub !== body.subcategorySlug)) {
+    revalidatePath(`/catalogue/${prevCat}/${prevSub}`);
   }
 
   return NextResponse.json({ ok: true });
@@ -99,26 +132,39 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
 export async function DELETE(_: NextRequest, { params }: Params) {
   const { id } = await params;
-  const rows = await sql`SELECT images, videos, slug FROM products WHERE id = ${id}`;
-  if (rows[0]?.images && Array.isArray(rows[0].images) && rows[0].images.length) {
+  const rows = await sql`
+    SELECT images, videos, slug, brand, category_slug, subcategory_slug
+    FROM products WHERE id = ${id}
+  `;
+  if (!rows[0]) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+  await sql`DELETE FROM products WHERE id = ${id}`;
+
+  if (rows[0].images && Array.isArray(rows[0].images) && rows[0].images.length) {
     await Promise.all(
-      (rows[0].images as Array<{ publicId: string }>).map(img => deleteFromCloudinary(img.publicId, 'image'))
+      (rows[0].images as Array<{ publicId: string }>)
+        .filter(img => img.publicId)
+        .map(img => deleteFromCloudinary(img.publicId, 'image'))
     );
   }
-  if (rows[0]?.videos && Array.isArray(rows[0].videos) && rows[0].videos.length) {
+  if (rows[0].videos && Array.isArray(rows[0].videos) && rows[0].videos.length) {
     await Promise.all(
-      (rows[0].videos as Array<{ type: string, publicId?: string }>)
+      (rows[0].videos as Array<{ type: string; publicId?: string }>)
         .filter(v => v.type === 'cloudinary' && v.publicId)
         .map(v => deleteFromCloudinary(v.publicId!, 'video'))
     );
   }
-  await sql`DELETE FROM products WHERE id = ${id}`;
 
-  const { revalidatePath, revalidateTag } = await import('next/cache');
   revalidateTag('products', 'max');
+  revalidateTag('use-cases', 'max');
   revalidatePath('/');
   revalidatePath('/catalogue');
-  if (rows[0]?.slug) revalidatePath(`/product/${rows[0].slug}`);
+  if (rows[0].slug) revalidatePath(`/product/${rows[0].slug}`);
+  if (rows[0].brand) revalidatePath(`/brand/${String(rows[0].brand).toLowerCase()}`);
+  if (rows[0].category_slug) revalidatePath(`/catalogue/${rows[0].category_slug}`);
+  if (rows[0].category_slug && rows[0].subcategory_slug) {
+    revalidatePath(`/catalogue/${rows[0].category_slug}/${rows[0].subcategory_slug}`);
+  }
 
   return NextResponse.json({ ok: true });
 }

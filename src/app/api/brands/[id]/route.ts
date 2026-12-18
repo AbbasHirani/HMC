@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { sql } from '@/lib/db';
 import { deleteFromCloudinary } from '@/lib/cloudinary';
+import { check, reqStr, optHttpUrl } from '@/lib/validate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -15,30 +17,47 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const body = await req.json();
 
+  const err = check(() => {
+    reqStr(body.name, 'name', 200);
+    reqStr(body.slug, 'slug', 200);
+    optHttpUrl(body.logoUrl, 'logoUrl');
+  });
+  if (err) return NextResponse.json({ error: err }, { status: 400 });
+
   const existing = await sql`SELECT logo_public_id, slug FROM brands WHERE id = ${id}`;
-  if (existing[0]?.logo_public_id && existing[0].logo_public_id !== body.logoPublicId) {
-    await deleteFromCloudinary(existing[0].logo_public_id as string);
-  }
+  if (!existing[0]) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  const prevSlug = existing[0].slug as string;
+  const prevLogoPublicId = (existing[0].logo_public_id as string | null) ?? null;
 
   await sql`
     UPDATE brands SET
       name = ${body.name},
       slug = ${body.slug},
-      logo_url = ${body.logoUrl ?? null},
-      logo_public_id = ${body.logoPublicId ?? null},
+      logo_url = ${body.logoUrl || null},
+      logo_public_id = ${body.logoPublicId || null},
       sort_order = ${body.order ?? 0},
       description = ${body.description ?? null},
       seo = ${body.seo ? JSON.stringify(body.seo) : null}
     WHERE id = ${id}
   `;
 
-  const { revalidatePath, revalidateTag } = await import('next/cache');
+  if (prevSlug !== body.slug) {
+    await sql`UPDATE products SET brand = ${body.slug} WHERE LOWER(brand) = ${prevSlug.toLowerCase()}`;
+  }
+
+  // Delete replaced/removed logo only after the DB update succeeds.
+  if (prevLogoPublicId && prevLogoPublicId !== (body.logoPublicId ?? null)) {
+    await deleteFromCloudinary(prevLogoPublicId);
+  }
+
   revalidateTag('brands', 'max');
+  revalidateTag('products', 'max');
   revalidatePath('/');
   revalidatePath('/brands');
+  revalidatePath('/catalogue');
   revalidatePath(`/brand/${body.slug}`);
-  if (existing[0]?.slug && existing[0].slug !== body.slug) {
-    revalidatePath(`/brand/${existing[0].slug}`);
+  if (prevSlug !== body.slug) {
+    revalidatePath(`/brand/${prevSlug}`);
   }
 
   return NextResponse.json({ ok: true });
@@ -47,16 +66,19 @@ export async function PUT(req: NextRequest, { params }: Params) {
 export async function DELETE(_: NextRequest, { params }: Params) {
   const { id } = await params;
   const rows = await sql`SELECT logo_public_id, slug FROM brands WHERE id = ${id}`;
-  if (rows[0]?.logo_public_id) {
+  if (!rows[0]) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+  await sql`DELETE FROM brands WHERE id = ${id}`;
+  if (rows[0].logo_public_id) {
     await deleteFromCloudinary(rows[0].logo_public_id as string);
   }
-  await sql`DELETE FROM brands WHERE id = ${id}`;
 
-  const { revalidatePath, revalidateTag } = await import('next/cache');
   revalidateTag('brands', 'max');
+  revalidateTag('products', 'max');
   revalidatePath('/');
   revalidatePath('/brands');
-  if (rows[0]?.slug) revalidatePath(`/brand/${rows[0].slug}`);
+  revalidatePath('/catalogue');
+  if (rows[0].slug) revalidatePath(`/brand/${rows[0].slug}`);
 
   return NextResponse.json({ ok: true });
 }

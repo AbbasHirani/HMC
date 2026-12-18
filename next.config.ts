@@ -16,9 +16,9 @@ const csp = [
   `object-src 'none'`,
   `frame-ancestors 'self'`,
   `img-src 'self' data: blob: https://res.cloudinary.com https://img.youtube.com`,
-  // media-src must explicitly allow Cloudinary so <video src> is not blocked by CSP.
-  // Without this it falls back to default-src 'self' and the browser fires MediaError immediately.
-  `media-src 'self' https://res.cloudinary.com`,
+  // media-src allows Cloudinary, blob: (local admin previews), and pasted HTTPS video links
+  // so <video src> is not blocked by CSP.
+  `media-src 'self' blob: https:`,
   // Fonts are self-hosted via next/font (see layout.tsx) — no external font host needed.
   `font-src 'self'`,
   `style-src 'self' 'unsafe-inline'`,
@@ -27,7 +27,7 @@ const csp = [
   // refuses both the config script and its fetch, and analytics silently
   // never initialises.
   `script-src 'self' 'unsafe-inline' https://us-assets.i.posthog.com${isDev ? " 'unsafe-eval'" : ''}`,
-  `connect-src 'self' https://us.i.posthog.com https://us-assets.i.posthog.com${isDev ? ' ws: wss:' : ''}`,
+  `connect-src 'self' https://api.cloudinary.com https://us.i.posthog.com https://us-assets.i.posthog.com${isDev ? ' ws: wss:' : ''}`,
   `frame-src https://www.google.com https://maps.google.com https://www.youtube.com https://youtube.com`,
   `form-action 'self'`,
   `upgrade-insecure-requests`,

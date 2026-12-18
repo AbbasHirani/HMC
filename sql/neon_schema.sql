@@ -93,8 +93,8 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS videos JSONB DEFAULT '[]'::jsonb;
 
 CREATE INDEX IF NOT EXISTS idx_products_category_slug    ON products(category_slug);
 CREATE INDEX IF NOT EXISTS idx_products_subcategory_slug ON products(subcategory_slug);
--- products.brand holds a display name; every lookup and the brands join both
--- compare LOWER(brand), which a plain column index cannot serve.
+-- products.brand stores the brand slug (historically may vary in case); every
+-- lookup and the brands join compare LOWER(brand), which a plain column index cannot serve.
 CREATE INDEX IF NOT EXISTS idx_products_brand_lower ON products(LOWER(brand));
 
 -- ─── Use-case tagging ────────────────────────────────────────────────────────

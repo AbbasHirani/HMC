@@ -30,5 +30,6 @@ export async function POST(req: NextRequest) {
     RETURNING *
   `;
   revalidatePath('/services');
+  revalidatePath('/ta/services');
   return NextResponse.json(rows[0], { status: 201 });
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { uploadToCloudinary, deleteFromCloudinary } from '@/lib/cloudinary';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 // Raster images only. SVG is deliberately excluded — it can carry inline
 // <script> and become stored XSS when served from our Cloudinary domain.
@@ -13,14 +14,22 @@ const MAX_BYTES = 50 * 1024 * 1024; // 50 MB to allow videos
 
 // Keep folder / publicId to safe characters so they can't traverse or inject.
 function sanitizeSegment(v: string, fallback: string): string {
-  const cleaned = v.replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 100);
+  const cleaned = v.replace(/[^a-zA-Z0-9._-]/g, '').replace(/^\.+/, '').slice(0, 100);
   return cleaned || fallback;
+}
+
+function sanitizeFolder(v: string): string {
+  const parts = v
+    .split('/')
+    .map(p => p.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80))
+    .filter(Boolean);
+  return parts.length > 0 ? parts.join('/') : 'misc';
 }
 
 export async function POST(req: NextRequest) {
   const formData = await req.formData();
   const file = formData.get('file');
-  const folder = sanitizeSegment(String(formData.get('folder') ?? 'misc'), 'misc');
+  const folder = sanitizeFolder(String(formData.get('folder') ?? 'misc'));
   const publicId = sanitizeSegment(String(formData.get('publicId') ?? `img-${Date.now()}`), `img-${Date.now()}`);
 
   if (!(file instanceof File)) {

@@ -6,7 +6,7 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import CTABand from '@/components/CTABand';
 import CatalogueClient from '../CatalogueClient';
-import { getCategories, getProducts, getUseCaseFilters } from '@/lib/queries';
+import { getBrands, getCategories, getProducts, getUseCaseFilters } from '@/lib/queries';
 import { jsonLd } from '@/lib/jsonLd';
 import { buildCategoryDescription, truncateAtWord } from '@/lib/seoContent';
 
@@ -62,9 +62,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CategoryPage({ params }: Props) {
   const { category } = await params;
 
-  const [categories, products, ucFilters] = await Promise.all([
+  const [categories, products, brands, ucFilters] = await Promise.all([
     getCategories().catch(() => []),
     getProducts().catch(() => []),
+    getBrands().catch(() => []),
     getUseCaseFilters(),
   ]);
 
@@ -117,6 +118,7 @@ export default async function CategoryPage({ params }: Props) {
         <CatalogueClient
           categories={categories}
           products={products}
+          brands={brands}
           useCases={ucFilters.options}
           initialCat={category}
           titleAs="h2"

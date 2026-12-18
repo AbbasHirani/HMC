@@ -43,28 +43,41 @@ export async function POST(req: NextRequest) {
   });
   if (err) return NextResponse.json({ error: err }, { status: 400 });
 
-  const rows = await sql`
-    INSERT INTO products (
-      slug, name, description,
-      category_id, subcategory_id,
-      category_slug, subcategory_slug,
-      category_name, subcategory_name,
-      price, tag, featured, images, videos, specs, brand, seo
-    ) VALUES (
-      ${body.slug}, ${body.name}, ${body.desc ?? ''},
-      ${body.categoryId}, ${body.subcategoryId},
-      ${body.categorySlug}, ${body.subcategorySlug},
-      ${body.categoryName}, ${body.subcategoryName},
-      ${body.price ?? null}, ${body.tag ?? null},
-      ${body.featured ?? false},
-      ${JSON.stringify(body.images ?? [])}::jsonb,
-      ${JSON.stringify(body.videos ?? [])}::jsonb,
-      ${JSON.stringify(body.specs ?? {})}::jsonb,
-      ${body.brand ?? null},
-      ${JSON.stringify(body.seo ?? {})}::jsonb
-    )
-    RETURNING *
-  `;
+  let rows;
+  try {
+    rows = await sql`
+      INSERT INTO products (
+        slug, name, description,
+        category_id, subcategory_id,
+        category_slug, subcategory_slug,
+        category_name, subcategory_name,
+        price, tag, featured, images, videos, specs, brand, seo
+      ) VALUES (
+        ${body.slug}, ${body.name}, ${body.desc ?? ''},
+        ${body.categoryId}, ${body.subcategoryId},
+        ${body.categorySlug}, ${body.subcategorySlug},
+        ${body.categoryName}, ${body.subcategoryName},
+        ${body.price ?? null}, ${body.tag ?? null},
+        ${body.featured ?? false},
+        ${JSON.stringify(body.images ?? [])}::jsonb,
+        ${JSON.stringify(body.videos ?? [])}::jsonb,
+        ${JSON.stringify(body.specs ?? {})}::jsonb,
+        ${body.brand ?? null},
+        ${JSON.stringify(body.seo ?? {})}::jsonb
+      )
+      RETURNING *
+    `;
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code;
+    if (code === '23505') {
+      return NextResponse.json({ error: 'A product with this slug already exists. Change the slug and try again.' }, { status: 409 });
+    }
+    if (code === '42703') {
+      return NextResponse.json({ error: 'Database schema is out of date — click "Run migration" on the Admin Dashboard and try again.' }, { status: 500 });
+    }
+    console.error('POST /api/products DB error:', err);
+    return NextResponse.json({ error: 'Database error while saving product.' }, { status: 500 });
+  }
   const r = rows[0];
 
   if (Array.isArray(body.useCaseIds) && body.useCaseIds.length) {
@@ -79,10 +92,15 @@ export async function POST(req: NextRequest) {
 
   const { revalidatePath, revalidateTag } = await import('next/cache');
   revalidateTag('products', 'max');
+  revalidateTag('use-cases', 'max');
   revalidatePath('/');
   revalidatePath('/catalogue');
   revalidatePath(`/product/${body.slug}`);
-  if (body.brand) revalidatePath(`/brand/${body.brand.toLowerCase()}`);
+  if (body.categorySlug) revalidatePath(`/catalogue/${body.categorySlug}`);
+  if (body.categorySlug && body.subcategorySlug) {
+    revalidatePath(`/catalogue/${body.categorySlug}/${body.subcategorySlug}`);
+  }
+  if (body.brand) revalidatePath(`/brand/${String(body.brand).toLowerCase()}`);
 
   return NextResponse.json({ ...r, _id: r.id }, { status: 201 });
 }

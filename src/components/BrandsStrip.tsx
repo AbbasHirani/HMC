@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import { cdn } from '@/lib/img';
 import { getBrands } from '@/lib/queries';
 import { BRANDS as STATIC_BRANDS } from '@/lib/data';
@@ -28,22 +29,22 @@ export default async function BrandsStrip() {
       {/* Top Row: Scrolls Left */}
       <div className="brands-track track-left">
         {topMarquee.map((b, i) => (
-          <a className="brand-pill" key={`top-${b.slug}-${i}`} href={`/brand/${b.slug}`}>
+          <Link className="brand-pill" key={`top-${b.slug}-${i}`} href={`/brand/${b.slug}`}>
             {b.logoUrl
-              ? <Image src={cdn(b.logoUrl)} alt={b.name} width={160} height={60} style={{ objectFit: 'contain', height: 'auto' }} />
+              ? <Image src={cdn(b.logoUrl, 320)} alt={b.name} width={160} height={60} style={{ objectFit: 'contain', height: 'auto' }} />
               : b.name}
-          </a>
+          </Link>
         ))}
       </div>
 
       {/* Bottom Row: Scrolls Right */}
       <div className="brands-track track-right" style={{ marginTop: 12 }}>
         {bottomMarquee.map((b, i) => (
-          <a className="brand-pill" key={`bot-${b.slug}-${i}`} href={`/brand/${b.slug}`}>
+          <Link className="brand-pill" key={`bot-${b.slug}-${i}`} href={`/brand/${b.slug}`}>
             {b.logoUrl
-              ? <Image src={cdn(b.logoUrl)} alt={b.name} width={160} height={60} style={{ objectFit: 'contain', height: 'auto' }} />
+              ? <Image src={cdn(b.logoUrl, 320)} alt={b.name} width={160} height={60} style={{ objectFit: 'contain', height: 'auto' }} />
               : b.name}
-          </a>
+          </Link>
         ))}
       </div>
     </div>

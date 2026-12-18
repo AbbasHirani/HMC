@@ -6,7 +6,7 @@ import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
 import { IconSearch } from '@/components/Icons';
 import { WA } from '@/lib/data';
-import type { Category, FlatSubCategory, Product } from '@/lib/data';
+import type { Brand, Category, FlatSubCategory, Product } from '@/lib/data';
 import { BRANDS } from '@/lib/data';
 import { jsonLd } from '@/lib/jsonLd';
 
@@ -41,6 +41,7 @@ function UrlFilterSync({ onSync }: { onSync: (v: UrlFilters) => void }) {
 interface Props {
   categories: Category[];
   products: Product[];
+  brands?: Pick<Brand, 'name' | 'slug'>[];
   useCases?: UseCaseOpt[];
   /** Slug pre-selected from the URL path (e.g. /catalogue/chemical-pumps). */
   initialCat?: string | null;
@@ -50,7 +51,7 @@ interface Props {
   titleAs?: 'h1' | 'h2';
 }
 
-export default function CatalogueClient({ categories, products: allProducts, useCases = [], initialCat, initialSub, titleAs = 'h1' }: Props) {
+export default function CatalogueClient({ categories, products: allProducts, brands, useCases = [], initialCat, initialSub, titleAs = 'h1' }: Props) {
   const router = useRouter();
 
   const [cat, setCat] = useState<string | null>(initialCat ?? null);
@@ -107,7 +108,8 @@ export default function CatalogueClient({ categories, products: allProducts, use
     (!uc || p.ucSlugs?.includes(uc))
   );
 
-  const brandsInUse = BRANDS.filter(b => baseProducts.some(p => p.brand?.toLowerCase() === b.slug));
+  const brandSource = brands && brands.length > 0 ? brands : BRANDS;
+  const brandsInUse = brandSource.filter(b => baseProducts.some(p => p.brand?.toLowerCase() === b.slug.toLowerCase()));
   const ucsInUse = useCases.filter(u => baseProducts.some(p => p.ucSlugs?.includes(u.slug)));
 
   const catName = (slug: string) => categories.find(c => c.slug === slug)?.name ?? slug;
@@ -206,7 +208,7 @@ export default function CatalogueClient({ categories, products: allProducts, use
                       className={`filter-link${brand === b.slug ? ' on' : ''}`}
                       onClick={() => setBrand(b.slug)}
                     >
-                      {b.name} <span>{baseProducts.filter(p => p.brand?.toLowerCase() === b.slug).length}</span>
+                      {b.name} <span>{baseProducts.filter(p => p.brand?.toLowerCase() === b.slug.toLowerCase()).length}</span>
                     </button>
                   ))}
                 </div>
@@ -338,7 +340,7 @@ export default function CatalogueClient({ categories, products: allProducts, use
                   <button className={`filter-link${!brand ? ' on' : ''}`} onClick={() => setBrand(null)}>All brands <span>{baseProducts.length}</span></button>
                   {brandsInUse.map(b => (
                     <button key={b.slug} className={`filter-link${brand === b.slug ? ' on' : ''}`} onClick={() => setBrand(b.slug)}>
-                      {b.name} <span>{baseProducts.filter(p => p.brand?.toLowerCase() === b.slug).length}</span>
+                      {b.name} <span>{baseProducts.filter(p => p.brand?.toLowerCase() === b.slug.toLowerCase()).length}</span>
                     </button>
                   ))}
                 </div>

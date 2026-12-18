@@ -76,33 +76,67 @@ function RichText({ text }: { text: string }) {
   const lines = text.split('\n');
   const blocks: React.ReactNode[] = [];
   let bullets: string[] = [];
+  let codeLines: string[] | null = null;
   let key = 0;
 
-  const flush = () => {
+  const flushBullets = () => {
     if (bullets.length) {
       const items = [...bullets];
+      const ulKey = key++;
       blocks.push(
-        <ul className="hc-list" key={`ul${key++}`}>
-          {items.map((b, i) => <li key={i}>{renderInline(b, `li${key}-${i}`)}</li>)}
+        <ul className="hc-list" key={`ul${ulKey}`}>
+          {items.map((b, i) => <li key={i}>{renderInline(b, `li${ulKey}-${i}`)}</li>)}
         </ul>,
       );
       bullets = [];
     }
   };
 
+  const flushCode = () => {
+    if (codeLines !== null) {
+      const code = codeLines.join('\n');
+      blocks.push(
+        <pre className="hc-code" key={`pre${key++}`}>
+          <code>{code}</code>
+        </pre>,
+      );
+      codeLines = null;
+    }
+  };
+
   for (const raw of lines) {
     const line = raw.trimEnd();
+    if (/^\s*```/.test(line)) {
+      flushBullets();
+      if (codeLines === null) {
+        codeLines = [];
+      } else {
+        flushCode();
+      }
+      continue;
+    }
+    if (codeLines !== null) {
+      codeLines.push(raw);
+      continue;
+    }
     const bullet = line.match(/^\s*[-*]\s+(.*)$/);
+    const heading = line.match(/^\s*#{1,4}\s+(.*)$/);
     if (bullet) {
       bullets.push(bullet[1]);
+    } else if (heading) {
+      flushBullets();
+      const hKey = key++;
+      blocks.push(<h4 className="hc-h" key={`h${hKey}`}>{renderInline(heading[1], `h${hKey}`)}</h4>);
     } else if (line.trim() === '') {
-      flush();
+      flushBullets();
     } else {
-      flush();
-      blocks.push(<p className="hc-p" key={`p${key++}`}>{renderInline(line, `p${key}`)}</p>);
+      flushBullets();
+      const pKey = key++;
+      blocks.push(<p className="hc-p" key={`p${pKey}`}>{renderInline(line, `p${pKey}`)}</p>);
     }
   }
-  flush();
+  flushBullets();
+  flushCode();
   return <>{blocks}</>;
 }
 

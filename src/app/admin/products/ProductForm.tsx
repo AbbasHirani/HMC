@@ -16,7 +16,7 @@ interface Sub { _id: string; name: string; slug: string; categoryId: string; }
 interface BrandOpt { _id: string; name: string; slug: string; logoUrl?: string | null; }
 interface UseCaseOpt { _id: string; name: string; slug: string; }
 interface ImgEntry { url: string; publicId: string; alt?: string; }
-interface VidEntry { type: 'cloudinary' | 'youtube'; url: string; publicId?: string; }
+interface VidEntry { type: 'cloudinary' | 'youtube' | 'direct'; url: string; publicId?: string; }
 interface SpecRow { key: string; value: string; }
 /** Shape returned by POST /api/upload. */
 interface UploadResult { url: string; publicId: string; resourceType?: 'image' | 'video'; }
@@ -41,8 +41,9 @@ type ImgState =
     };
 
 type VidState =
-  | { id?: string; stateType: 'existing'; type: 'cloudinary' | 'youtube'; url: string; publicId?: string }
+  | { id?: string; stateType: 'existing'; type: 'cloudinary' | 'youtube' | 'direct'; url: string; publicId?: string }
   | { id: string; stateType: 'new_youtube'; type: 'youtube'; url: string }
+  | { id: string; stateType: 'new_url'; type: 'cloudinary' | 'direct'; url: string }
   | { id: string; stateType: 'new_upload'; type: 'cloudinary'; file: File; previewUrl: string; uploadProgress?: number };
 
 interface Props {
@@ -83,24 +84,19 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
   const [images, setImages] = useState<ImgState[]>(
     initial?.images?.map(img => ({ id: img.publicId, type: 'existing', url: img.url, publicId: img.publicId, alt: img.alt ?? '' })) ?? []
   );
-  const [deletedPublicIds, setDeletedPublicIds] = useState<string[]>([]);
   const [videos, setVideos] = useState<VidState[]>(
-    initial?.videos?.map((v, i) => {
-      let finalUrl = v.url;
-      if (v.type === 'cloudinary') {
-        if (!/\.(mp4|webm|mov|mkv)$/i.test(finalUrl)) {
-          finalUrl += '.mp4';
-        }
-        if (!finalUrl.includes('/vc_auto/')) {
-          finalUrl = finalUrl.replace('/upload/', '/upload/vc_auto/');
-        }
-      }
-      return { id: `vid-${i}`, stateType: 'existing', type: v.type, url: finalUrl, publicId: v.publicId };
-    }) ?? []
+    initial?.videos?.map((v, i) => ({
+      id: `vid-${i}`,
+      stateType: 'existing',
+      type: v.type,
+      url: v.url,
+      publicId: v.publicId,
+    })) ?? []
   );
-  const [deletedVideoPublicIds, setDeletedVideoPublicIds] = useState<string[]>([]);
   const videoFileRef = useRef<HTMLInputElement>(null);
   const [ytInput, setYtInput] = useState('');
+  const [videoUrlInput, setVideoUrlInput] = useState('');
+  const [videoUrlError, setVideoUrlError] = useState('');
 
   // Compression settings (adjustable in UI)
   const [compressMaxWidth, setCompressMaxWidth] = useState<number>(2048);
@@ -256,9 +252,7 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
 
   function removeImage(idx: number) {
     const img = images[idx];
-    if (img.type === 'existing') {
-      setDeletedPublicIds(prev => [...prev, img.publicId]);
-    } else {
+    if (img.type === 'new') {
       if (img.previewUrl) URL.revokeObjectURL(img.previewUrl);
       if (img.compressed?.previewUrl) URL.revokeObjectURL(img.compressed.previewUrl);
     }
@@ -288,14 +282,25 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
     setYtInput('');
   }
 
+  function addVideoUrl() {
+    const raw = videoUrlInput.trim();
+    if (!raw) return;
+    if (!/^https?:\/\//i.test(raw)) {
+      setVideoUrlError('Enter a valid http(s) video link.');
+      return;
+    }
+    setVideoUrlError('');
+    if (/^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\//i.test(raw)) {
+      setVideos(prev => [...prev, { id: generateTmpId(), stateType: 'new_youtube', type: 'youtube', url: raw }]);
+    } else {
+      const type: 'cloudinary' | 'direct' = raw.includes('res.cloudinary.com') ? 'cloudinary' : 'direct';
+      setVideos(prev => [...prev, { id: generateTmpId(), stateType: 'new_url', type, url: raw }]);
+    }
+    setVideoUrlInput('');
+  }
+
   function removeVideo(idx: number) {
     const vid = videos[idx];
-    if (vid.stateType === 'existing' && vid.type === 'cloudinary' && vid.publicId) {
-      // Captured outside the updater — the narrowing on vid.publicId does not
-      // survive into the deferred callback.
-      const publicId = vid.publicId;
-      setDeletedVideoPublicIds(prev => [...prev, publicId]);
-    }
     if (vid.stateType === 'new_upload' && vid.previewUrl) URL.revokeObjectURL(vid.previewUrl);
     setVideos(prev => prev.filter((_, i) => i !== idx));
   }
@@ -416,15 +421,8 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
     const selectedSub = allSubs.find(s => s._id === subId)!;
     const specsRecord = Object.fromEntries(specs.filter(s => s.key.trim()).map(s => [s.key.trim(), s.value.trim()]));
 
-    // 1. Process deletes
-    for (const pid of deletedPublicIds) {
-      await fetch('/api/upload', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ publicId: pid, resourceType: 'image' }) });
-    }
-    for (const pid of deletedVideoPublicIds) {
-      await fetch('/api/upload', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ publicId: pid, resourceType: 'video' }) });
-    }
-
-    // 2. Process uploads (with per-image progress)
+    // Upload new media first; PUT /api/products/[id] cleans up removed Cloudinary
+    // assets after the DB update commits so a failed save never breaks live links.
     const folder = `products/${selectedCat.slug}/${selectedSub.slug}`;
     const finalImages: ImgEntry[] = [];
 
@@ -445,10 +443,65 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
           if (xhr.status >= 200 && xhr.status < 300) {
             try { resolve(JSON.parse(xhr.responseText)); } catch (err) { reject(err); }
           } else {
-            reject(new Error(`Upload failed ${xhr.status}`));
+            let msg = `Upload failed (${xhr.status})`;
+            try { const j = JSON.parse(xhr.responseText); if (j?.error) msg = j.error; } catch {}
+            reject(new Error(msg));
           }
         };
-        xhr.onerror = () => reject(new Error('Network error'));
+        xhr.onerror = () => reject(new Error('Network error during upload'));
+        xhr.send(fd);
+      });
+    }
+
+    // Videos upload directly from the browser to Cloudinary using a server-issued
+    // signature — bypassing Vercel's 4.5 MB payload cap and serverless timeout.
+    async function uploadVideoDirect(file: File, folderPath: string, publicId: string, onProgress: (p: number) => void): Promise<UploadResult> {
+      const signRes = await fetch('/api/upload/sign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder: folderPath, publicId, resourceType: 'video' }),
+      });
+      const sig = await signRes.json().catch(() => ({}));
+      if (!signRes.ok) {
+        throw new Error(sig.error ?? `Could not sign video upload (${signRes.status})`);
+      }
+
+      return new Promise<UploadResult>((resolve, reject) => {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('api_key', sig.apiKey);
+        fd.append('timestamp', String(sig.timestamp));
+        fd.append('signature', sig.signature);
+        fd.append('folder', sig.folder);
+        fd.append('public_id', sig.publicId);
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `https://api.cloudinary.com/v1_1/${sig.cloudName}/video/upload`);
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              const data = JSON.parse(xhr.responseText);
+              if (!data?.secure_url || !data?.public_id) {
+                reject(new Error('Cloudinary returned an incomplete video response'));
+                return;
+              }
+              resolve({ url: data.secure_url, publicId: data.public_id, resourceType: 'video' });
+            } catch (err) {
+              reject(err);
+            }
+          } else {
+            let msg = `Cloudinary video upload failed (${xhr.status})`;
+            try {
+              const j = JSON.parse(xhr.responseText);
+              if (j?.error?.message) msg = j.error.message;
+            } catch {}
+            reject(new Error(msg));
+          }
+        };
+        xhr.onerror = () => reject(new Error('Network error while uploading video to Cloudinary'));
         xhr.send(fd);
       });
     }
@@ -465,9 +518,14 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
             setImages(prev => prev.map(it =>
               it.id === img.id && it.type === 'new' ? { ...it, uploadProgress: p } : it));
           });
-          if (result?.url) finalImages.push({ url: result.url, publicId: result.publicId, alt });
-        } catch {
-          setError('Image upload failed.');
+          if (result?.url) {
+            finalImages.push({ url: result.url, publicId: result.publicId, alt });
+            setImages(prev => prev.map(it =>
+              it.id === img.id ? { id: result.publicId, type: 'existing', url: result.url, publicId: result.publicId, alt: img.alt } : it
+            ));
+          }
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Image upload failed.');
           setSaving(false);
           return;
         }
@@ -482,15 +540,22 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
         // No publicId on this variant — the previous combined branch read one
         // that never existed and always sent undefined.
         finalVideos.push({ type: 'youtube', url: vid.url });
+      } else if (vid.stateType === 'new_url') {
+        finalVideos.push({ type: vid.type, url: vid.url });
       } else if (vid.stateType === 'new_upload') {
         const publicId = slugify(name || 'product') + '-vid-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
         try {
-          const result = await uploadWithProgress(vid.file, folder, publicId, (p) => {
+          const result = await uploadVideoDirect(vid.file, folder, publicId, (p) => {
             setVideos(prev => prev.map(it => it.id === vid.id ? { ...it, uploadProgress: p } : it));
           });
-          if (result?.url) finalVideos.push({ type: 'cloudinary', url: result.url, publicId: result.publicId });
-        } catch {
-          setError('Video upload failed.');
+          if (result?.url) {
+            finalVideos.push({ type: 'cloudinary', url: result.url, publicId: result.publicId });
+            setVideos(prev => prev.map(it =>
+              it.id === vid.id ? { id: result.publicId, stateType: 'existing', type: 'cloudinary', url: result.url, publicId: result.publicId } : it
+            ));
+          }
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Video upload failed.');
           setSaving(false);
           return;
         }
@@ -516,7 +581,11 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
     const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     setSaving(false);
 
-    if (!res.ok) { setError('Save failed. Check all fields and try again.'); return; }
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setError(data.error ?? `Save failed (${res.status}). Check all fields and try again.`);
+      return;
+    }
     router.push('/admin/products');
     router.refresh();
   }
@@ -553,7 +622,7 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
                   display: 'flex', alignItems: 'center', gap: 4
                 }}
               >
-                {descAiBusy ? '⏳ Searching web & writing...' : '✨ Write with AI (Web Search)'}
+                {descAiBusy ? '⏳ Writing description…' : '✨ Write with AI'}
               </button>
             </label>
             {descAiError && <span style={{ color: '#dc2626', fontSize: 12, marginTop: -4, marginBottom: 4 }}>{descAiError}</span>}
@@ -826,13 +895,41 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
       {/* Videos */}
       <div className="adm-form-section">
         <h3>Product videos <span style={{ fontWeight: 400, fontSize: 11, color: '#9ca3af', textTransform: 'none' }}>(optional)</span></h3>
-        <div style={{ display: 'flex', gap: 12, marginBottom: 14 }}>
-          <button type="button" className="btn-adm btn-adm-ghost" onClick={() => videoFileRef.current?.click()}>
-            Upload Video (MP4/WebM)
-          </button>
-          <input ref={videoFileRef} type="file" accept="video/mp4,video/webm,video/quicktime" style={{ display: 'none' }} onChange={e => e.target.files && handleVideoSelect(e.target.files)} />
-          <div style={{ display: 'flex', flex: 1, gap: 8 }}>
-            <input value={ytInput} onChange={e => setYtInput(e.target.value)} placeholder="Or paste YouTube URL here..." style={{ flex: 1 }} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" className="btn-adm btn-adm-ghost" onClick={() => videoFileRef.current?.click()}>
+              Upload Video (MP4/WebM)
+            </button>
+            <input
+              ref={videoFileRef}
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime"
+              style={{ display: 'none' }}
+              onChange={e => {
+                if (e.target.files) handleVideoSelect(e.target.files);
+                e.target.value = '';
+              }}
+            />
+            <div style={{ display: 'flex', flex: 1, minWidth: 240, gap: 8 }}>
+              <input
+                value={videoUrlInput}
+                onChange={e => { setVideoUrlInput(e.target.value); if (videoUrlError) setVideoUrlError(''); }}
+                onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addVideoUrl())}
+                placeholder="Paste direct video link (Cloudinary / MP4 / WebM URL)…"
+                style={{ flex: 1 }}
+              />
+              <button type="button" className="btn-adm btn-adm-ghost" onClick={addVideoUrl}>Add Video Link</button>
+            </div>
+          </div>
+          {videoUrlError && <span style={{ color: '#dc2626', fontSize: 12 }}>{videoUrlError}</span>}
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input
+              value={ytInput}
+              onChange={e => setYtInput(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addYoutubeVideo())}
+              placeholder="Or paste YouTube URL here…"
+              style={{ flex: 1 }}
+            />
             <button type="button" className="btn-adm btn-adm-ghost" onClick={addYoutubeVideo}>Add YouTube</button>
           </div>
         </div>
@@ -874,7 +971,11 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
                   </div>
                   <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                     <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--navy)' }}>
-                      {vid.type === 'youtube' ? 'YouTube Video' : 'Uploaded Video'}
+                      {vid.type === 'youtube'
+                        ? 'YouTube Video'
+                        : vid.type === 'direct' || (vid.stateType === 'new_url') || (vid.stateType === 'existing' && !vid.publicId)
+                          ? 'Video Link'
+                          : 'Uploaded Video'}
                     </div>
                     <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4, wordBreak: 'break-all' }}>
                       {caption}

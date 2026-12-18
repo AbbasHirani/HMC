@@ -6,6 +6,7 @@ import CTABand from '@/components/CTABand';
 import Link from 'next/link';
 import { getBrands, getProducts } from '@/lib/queries';
 import { jsonLd } from '@/lib/jsonLd';
+import { cdn } from '@/lib/img';
 
 export const revalidate = 60;
 
@@ -71,7 +72,7 @@ export default async function BrandsPage() {
                 }}
               >
                 {b.logoUrl
-                  ? <Image src={b.logoUrl} alt={b.name} width={120} height={48} style={{ objectFit: 'contain' }} />
+                  ? <Image src={cdn(b.logoUrl, 320)} alt={b.name} width={120} height={48} style={{ objectFit: 'contain' }} />
                   : <span style={{ fontSize: 24, fontFamily: 'var(--font-head)', fontWeight: 800, color: 'var(--navy)', letterSpacing: '-0.02em' }}>{b.name}</span>
                 }
                 <span style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 600 }}>

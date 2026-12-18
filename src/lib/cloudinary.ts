@@ -6,6 +6,40 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET!,
 });
 
+export function signCloudinaryUpload(params: {
+  folder: string;
+  publicId: string;
+}): {
+  signature: string;
+  timestamp: number;
+  cloudName: string;
+  apiKey: string;
+  folder: string;
+  publicId: string;
+} {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  if (!cloudName || !apiKey || !apiSecret) {
+    throw new Error('Cloudinary credentials are not configured');
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = cloudinary.utils.api_sign_request(
+    { folder: params.folder, public_id: params.publicId, timestamp },
+    apiSecret
+  );
+
+  return {
+    signature,
+    timestamp,
+    cloudName,
+    apiKey,
+    folder: params.folder,
+    publicId: params.publicId,
+  };
+}
+
 export async function uploadToCloudinary(
   buffer: Buffer,
   folder: string,
@@ -15,10 +49,16 @@ export async function uploadToCloudinary(
   return new Promise((resolve, reject) => {
     cloudinary.uploader
       .upload_stream(
-        { folder, public_id: publicId, overwrite: true, resource_type: resourceType,
+        {
+          folder,
+          public_id: publicId,
+          overwrite: true,
+          resource_type: resourceType,
           transformation: resourceType === 'image' ? [{ quality: 'auto', fetch_format: 'auto' }] : undefined,
+          // Never block the serverless function waiting for synchronous video
+          // transcoding — Vercel times out while the video sits in Cloudinary.
           eager: resourceType === 'video' ? [{ format: 'mp4', video_codec: 'auto' }] : undefined,
-          eager_async: false // Wait for transcoding so the frontend can immediately play it with byte-ranges
+          eager_async: resourceType === 'video',
         },
         (err, result) => {
           if (err || !result) return reject(err ?? new Error('Upload failed'));

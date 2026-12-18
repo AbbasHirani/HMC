@@ -35,9 +35,9 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
   const [imagePublicId, setImagePublicId] = useState(initial?.imagePublicId ?? '');
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
-  const [deletedPublicId, setDeletedPublicId] = useState<string | null>(null);
 
   const [subs, setSubs] = useState<Sub[]>(initialSubs);
+  const [deletedSubIds, setDeletedSubIds] = useState<string[]>([]);
   const [newSubName, setNewSubName] = useState('');
   const [newSubBlurb, setNewSubBlurb] = useState('');
   const [editSubId, setEditSubId] = useState<string | null>(null);
@@ -65,8 +65,7 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
   }
 
   function removeImage() {
-    if (imagePublicId) { setDeletedPublicId(imagePublicId); }
-    setImageUrl(''); 
+    setImageUrl('');
     setImagePublicId('');
     if (imagePreviewUrl) { URL.revokeObjectURL(imagePreviewUrl); setImagePreviewUrl(null); }
     setImageFile(null);
@@ -80,6 +79,10 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
   }
 
   function removeSub(idx: number) {
+    const target = subs[idx];
+    if (target?._id && !target.isNew) {
+      setDeletedSubIds(prev => [...prev, target._id!]);
+    }
     setSubs(prev => prev.filter((_, i) => i !== idx));
   }
 
@@ -153,10 +156,6 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
     if (!name || !slug) { setError('Name and slug are required.'); return; }
     setSaving(true); setError('');
 
-    if (deletedPublicId) {
-      await fetch('/api/upload', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ publicId: deletedPublicId }) });
-    }
-
     let finalImageUrl = imageUrl;
     let finalImagePublicId = imagePublicId;
 
@@ -166,6 +165,7 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
       fd.append('folder', 'categories');
       fd.append('publicId', slugify(slug || name || 'category') + '-' + Date.now());
       const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      if (!res.ok) { setError('Image upload failed.'); setSaving(false); return; }
       const data = await res.json();
       if (data.url) { finalImageUrl = data.url; finalImagePublicId = data.publicId; }
     }
@@ -180,10 +180,20 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
       catId = data._id;
     } else {
       const res = await fetch(`/api/categories/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      if (!res.ok) { setError('Save failed'); setSaving(false); return; }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error ?? 'Save failed');
+        setSaving(false);
+        return;
+      }
     }
 
-    // Sync subcategories
+    // Delete subcategories removed in the editor
+    for (const subId of deletedSubIds) {
+      await fetch(`/api/subcategories/${subId}`, { method: 'DELETE' });
+    }
+
+    // Sync remaining & new subcategories
     for (const sub of subs) {
       const subBody = { categoryId: catId, categorySlug: slug, slug: sub.slug, name: sub.name, order: sub.order, blurb: sub.blurb, seo: sub.seo };
       if (sub.isNew || !sub._id) {

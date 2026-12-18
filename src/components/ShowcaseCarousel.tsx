@@ -23,11 +23,11 @@ interface Props {
 
 export default function ShowcaseCarousel({ categories }: Props) {
   const [cur, setCur] = useState(0);
-  const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
   // Which slides have been shown at least once, so they stay mounted instead
   // of remounting (and refetching their image) every cycle.
   const [visited, setVisited] = useState<Record<number, boolean>>({ 0: true });
+  const progressRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const rafRef = useRef<number | null>(null);
   const startTimeRef = useRef<number>(0);
@@ -46,7 +46,7 @@ export default function ShowcaseCarousel({ categories }: Props) {
 
   const goTo = useCallback((n: number) => {
     setCur(n);
-    setProgress(0);
+    if (progressRef.current) progressRef.current.style.width = '0%';
     startTimeRef.current = performance.now();
   }, []);
 
@@ -55,9 +55,13 @@ export default function ShowcaseCarousel({ categories }: Props) {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     startTimeRef.current = performance.now();
 
+    // Update the progress bar directly via ref so the 60fps animation does not
+    // force a React component re-render every frame.
     const tick = (now: number) => {
       const elapsed = (now - startTimeRef.current) % INTERVAL;
-      setProgress((elapsed / INTERVAL) * 100);
+      if (progressRef.current) {
+        progressRef.current.style.width = `${(elapsed / INTERVAL) * 100}%`;
+      }
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
@@ -125,7 +129,7 @@ export default function ShowcaseCarousel({ categories }: Props) {
           ))}
         </div>
 
-        <div className="sc-progress" style={{ width: `${progress}%` }} />
+        <div ref={progressRef} className="sc-progress" />
       </div>
 
       <div className="cap">

@@ -6,6 +6,20 @@ export const runtime = 'nodejs';
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
 const API_KEY = process.env.GEMINI_API_KEY;
 
+const ALLOWED_IMAGE_HOSTS = new Set(['res.cloudinary.com']);
+const MAX_AI_IMAGES = 10;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const IMAGE_FETCH_TIMEOUT_MS = 10_000;
+
+function isAllowedImageUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' && ALLOWED_IMAGE_HOSTS.has(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** A single Gemini content part: prompt text, or an inlined image. */
 type GeminiPart =
   | { text: string }
@@ -110,24 +124,33 @@ export async function POST(req: NextRequest) {
 
   const parts: GeminiPart[] = [{ text: buildPrompt(body) }];
 
-  if (body.images) {
-    for (const img of body.images) {
+  if (Array.isArray(body.images)) {
+    for (const img of body.images.slice(0, MAX_AI_IMAGES)) {
       if (img.type === 'base64' && img.data) {
+        if (img.data.length > Math.ceil(MAX_IMAGE_BYTES * 1.4)) continue;
         parts.push({ inlineData: { mimeType: img.mime || 'image/jpeg', data: img.data } });
       } else if (img.type === 'url' && img.data) {
+        if (!isAllowedImageUrl(img.data)) continue;
         try {
-          const r = await fetch(img.data);
-          if (r.ok) {
-            const buf = await r.arrayBuffer();
-            parts.push({
-              inlineData: {
-                mimeType: r.headers.get('content-type') || 'image/jpeg',
-                data: Buffer.from(buf).toString('base64'),
-              }
-            });
-          }
+          const r = await fetch(img.data, {
+            signal: AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS),
+            redirect: 'error',
+          });
+          if (!r.ok) continue;
+          const mime = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+          if (!mime.startsWith('image/')) continue;
+          const contentLen = Number(r.headers.get('content-length') || 0);
+          if (contentLen > MAX_IMAGE_BYTES) continue;
+          const buf = await r.arrayBuffer();
+          if (buf.byteLength === 0 || buf.byteLength > MAX_IMAGE_BYTES) continue;
+          parts.push({
+            inlineData: {
+              mimeType: mime,
+              data: Buffer.from(buf).toString('base64'),
+            },
+          });
         } catch {
-          console.error("Failed to fetch image for AI:", img.data);
+          console.error('Failed to fetch image for AI:', img.data);
         }
       }
     }

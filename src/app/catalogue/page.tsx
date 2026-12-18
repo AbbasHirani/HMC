@@ -4,7 +4,7 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import CTABand from '@/components/CTABand';
 import CatalogueClient from './CatalogueClient';
-import { getCategories, getProducts, getUseCaseFilters } from '@/lib/queries';
+import { getBrands, getCategories, getProducts, getUseCaseFilters } from '@/lib/queries';
 
 const BASE_DESC = 'Shop water pumps, RO & filtration systems, fountains, pressure washers, air compressors and hydraulic equipment in Chennai. 70+ products from Kent, CRI, Grundfos, Kirloskar and more. Workshop repair at Parrys.';
 
@@ -26,9 +26,10 @@ export const metadata: Metadata = {
 };
 
 export default async function CataloguePage() {
-  const [categories, products, ucFilters] = await Promise.all([
+  const [categories, products, brands, ucFilters] = await Promise.all([
     getCategories().catch(() => []),
     getProducts().catch(() => []),
+    getBrands().catch(() => []),
     getUseCaseFilters(),
   ]);
 
@@ -42,7 +43,7 @@ export default async function CataloguePage() {
       <Header active="products" />
       <main>
       <Suspense fallback={<div style={{ padding: '80px 0', textAlign: 'center', color: 'var(--muted)' }}>Loading products…</div>}>
-        <CatalogueClient categories={categories} products={products} useCases={ucFilters.options} />
+        <CatalogueClient categories={categories} products={products} brands={brands} useCases={ucFilters.options} />
       </Suspense>
       <CTABand />
       </main>

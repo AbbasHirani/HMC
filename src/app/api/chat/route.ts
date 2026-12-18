@@ -3,6 +3,7 @@ import { getCatalogContext } from '@/lib/chatContext';
 import { CONTACT } from '@/lib/data';
 import { rateLimit, clientIp } from '@/lib/rateLimit';
 import { createTagStripper } from '@/lib/streamTags';
+import { hasValidAdminSession } from '@/lib/adminAuth';
 import { sql } from '@/lib/db';
 
 export const runtime = 'nodejs';
@@ -227,7 +228,9 @@ export async function POST(req: NextRequest) {
   }
 
   const catalog = await getCatalogContext();
-  const isAdmin = !!body.isAdmin;
+  // /api/chat is public in proxy.ts, so never trust a client-supplied isAdmin
+  // flag without verifying the signed admin session cookie.
+  const isAdmin = Boolean(body.isAdmin) && await hasValidAdminSession(req);
   const currentPath = body.currentPath;
 
   const geminiBody = {

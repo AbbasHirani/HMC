@@ -61,17 +61,25 @@ export default function ProductClient({ product: p, related = [], popular = [] }
   }, [p.slug, p.name, p.price, p.images]);
 
   // Combine images and videos for the gallery
-  type MediaItem = { type: 'image'; url: string; alt?: string } | { type: 'youtube' | 'cloudinary-video'; url: string; thumbUrl?: string };
-  const imgs = (p.images ?? []).map(img => ({ type: 'image' as const, url: cdn(img.url), alt: img.alt }));
+  type MediaItem = { type: 'image'; url: string; thumbUrl: string; alt?: string } | { type: 'youtube' | 'cloudinary-video'; url: string; thumbUrl?: string };
+  const imgs = (p.images ?? []).map(img => ({
+    type: 'image' as const,
+    url: cdn(img.url, 1400),
+    thumbUrl: cdn(img.url, 240),
+    alt: img.alt,
+  }));
   const vids = (p.videos ?? []).map(vid => {
     let finalUrl = vid.url;
     let thumbUrl = '';
-    if (vid.type === 'cloudinary') {
-      // Ensure a playable extension is present
-      if (!/\.(mp4|webm|mov|mkv)$/i.test(finalUrl)) {
-        finalUrl += '.mp4';
+    if (vid.type === 'cloudinary' && finalUrl.includes('res.cloudinary.com')) {
+      // Build the poster frame from the raw URL before injecting video-only transforms.
+      const baseWithExt = /\.(mp4|webm|mov|mkv)$/i.test(finalUrl) ? finalUrl : `${finalUrl}.mp4`;
+      thumbUrl = baseWithExt.replace(/\.(mp4|webm|mov|mkv)$/i, '.jpg');
+      // Deliver MP4 with auto video codec so .mov/.mkv/.webm uploads play across all browsers.
+      finalUrl = baseWithExt.replace(/\.(webm|mov|mkv)$/i, '.mp4');
+      if (finalUrl.includes('/upload/') && !/\/upload\/[^/]*\bvc_auto\b/.test(finalUrl)) {
+        finalUrl = finalUrl.replace('/upload/', '/upload/vc_auto/');
       }
-      thumbUrl = finalUrl.replace(/\.(mp4|webm|mov|mkv)$/i, '.jpg');
     } else if (vid.type === 'youtube') {
       // Normalise all YouTube URL formats to an embed URL
       let videoId = '';
@@ -187,7 +195,7 @@ export default function ProductClient({ product: p, related = [], popular = [] }
                 {media.length > 0 ? media.map((item, i) => (
                   <div key={i} className={`thumb-ph${i === activeThumb ? ' active' : ''}`} onClick={() => setActiveThumb(i)}>
                     {item.type === 'image' ? (
-                      <img src={item.url} alt={item.alt || imgAlt(i)} style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '4px' }} />
+                      <img src={item.thumbUrl} alt={item.alt || imgAlt(i)} style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '4px' }} />
                     ) : (
                       <div style={{ position: 'relative', width: '100%', height: '100%', background: '#000', borderRadius: '4px', overflow: 'hidden' }}>
                         {item.thumbUrl && (
@@ -213,7 +221,7 @@ export default function ProductClient({ product: p, related = [], popular = [] }
               <h1>{p.name}</h1>
               {p.brand && (
                 <p style={{ fontSize: 13.5, color: 'var(--slate)', marginTop: 6, fontWeight: 500 }}>
-                  by <a href={`/brand/${p.brand}`} style={{ color: 'var(--navy)', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 3 }}>{p.brandName ?? p.brand}</a>
+                  by <Link href={`/brand/${p.brand.toLowerCase()}`} style={{ color: 'var(--navy)', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 3 }}>{p.brandName ?? p.brand}</Link>
                 </p>
               )}
 
@@ -261,13 +269,13 @@ export default function ProductClient({ product: p, related = [], popular = [] }
               </div>
 
               {p.brand && (
-                <a
-                  href={`/brand/${p.brand}`}
+                <Link
+                  href={`/brand/${p.brand.toLowerCase()}`}
                   className="pd-brand-box"
                 >
                   {p.brandLogo && (
                     <div className="pd-brand-logo">
-                      <img src={cdn(p.brandLogo)} alt={p.brandName ?? p.brand} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+                      <img src={cdn(p.brandLogo, 200)} alt={p.brandName ?? p.brand} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
                     </div>
                   )}
                   <div className="pd-brand-text">
@@ -275,7 +283,7 @@ export default function ProductClient({ product: p, related = [], popular = [] }
                     <span className="pd-brand-name">{p.brandName ?? p.brand}</span>
                     <span className="pd-brand-link">View all {p.brandName ?? p.brand} products →</span>
                   </div>
-                </a>
+                </Link>
               )}
 
               <div className="pd-sec-title">Key specifications</div>

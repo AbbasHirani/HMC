@@ -56,16 +56,16 @@ export default async function EnquiriesPage() {
       <div className="adm-content">
 
         <div className="adm-stats">
-          <div className="adm-stat"><b>{newCount}</b><span>New quote requests</span></div>
-          <div className="adm-stat"><b>{quotes.length}</b><span>Total quotes</span></div>
+          <div className={`adm-stat${newCount > 0 ? ' accent' : ''}`}><b>{newCount}</b><span>New leads</span></div>
+          <div className="adm-stat"><b>{quotes.length}</b><span>Total leads</span></div>
           <div className="adm-stat"><b>{clicks.filter(c => c.source === 'whatsapp').length}</b><span>WhatsApp taps</span></div>
           <div className="adm-stat"><b>{clicks.filter(c => c.source === 'call').length}</b><span>Call taps</span></div>
         </div>
 
-        <div className="adm-ph" style={{ marginTop: 28 }}>
+        <div className="adm-ph" style={{ marginTop: 20 }}>
           <h2>Leads ({quotes.length})</h2>
         </div>
-        <div className="adm-table-wrap">
+        <div className="adm-table-wrap cards-mobile">
           {quotes.length === 0 ? (
             <div className="adm-empty">
               <p>No leads yet.</p>
@@ -74,7 +74,7 @@ export default async function EnquiriesPage() {
               </p>
             </div>
           ) : (
-            <table className="adm-table">
+            <table className="adm-table adm-table-cards">
               <thead>
                 <tr><th>When</th><th>Via</th><th>Product</th><th>Customer</th><th>Contact</th><th>Message</th><th>Status</th><th></th></tr>
               </thead>
@@ -87,24 +87,24 @@ export default async function EnquiriesPage() {
 
         {topClicked.length > 0 && (
           <>
-            <div className="adm-ph" style={{ marginTop: 40 }}>
+            <div className="adm-ph" style={{ marginTop: 32 }}>
               <div>
                 <h2>WhatsApp &amp; call taps by product</h2>
-                <p style={{ margin: '2px 0 0', fontSize: 13, color: '#6b7280' }}>
+                <p className="adm-ph-sub">
                   Which products make people reach for the phone — your real demand signal.
                 </p>
               </div>
             </div>
-            <div className="adm-table-wrap">
-              <table className="adm-table">
+            <div className="adm-table-wrap cards-mobile">
+              <table className="adm-table adm-table-cards">
                 <thead><tr><th>Product</th><th>WhatsApp</th><th>Calls</th><th>Total</th></tr></thead>
                 <tbody>
                   {topClicked.map((c, i) => (
                     <tr key={i}>
-                      <td><b>{c.name}</b></td>
-                      <td>{c.whatsapp}</td>
-                      <td>{c.call}</td>
-                      <td><b>{c.whatsapp + c.call}</b></td>
+                      <td className="cell-primary"><b>{c.name}</b></td>
+                      <td data-label="WhatsApp">{c.whatsapp}</td>
+                      <td data-label="Calls">{c.call}</td>
+                      <td data-label="Total"><b>{c.whatsapp + c.call}</b></td>
                     </tr>
                   ))}
                 </tbody>

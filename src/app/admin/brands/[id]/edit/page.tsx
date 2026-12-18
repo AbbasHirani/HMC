@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { sql } from '@/lib/db';
 import BrandForm from '../../BrandForm';
@@ -19,7 +20,7 @@ export default async function EditBrandPage({ params }: Props) {
       <div className="adm-content">
         <div className="adm-ph">
           <h2>Edit: {brand!.name as string}</h2>
-          <a href="/admin/brands" className="btn-adm btn-adm-ghost">← Back</a>
+          <Link href="/admin/brands" className="btn-adm btn-adm-ghost">← Back</Link>
         </div>
         <BrandForm
           mode="edit"

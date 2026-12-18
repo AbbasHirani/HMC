@@ -27,29 +27,29 @@ export default async function BrandsAdminPage() {
           <Link href="/admin/brands/new" className="btn-adm btn-adm-primary">+ Add brand</Link>
         </div>
 
-        <div className="adm-table-wrap">
+        <div className="adm-table-wrap cards-mobile">
           {brands.length === 0 ? (
             <div className="adm-empty">
               <p>No brands yet.</p>
               <Link href="/admin/brands/new" className="btn-adm btn-adm-primary">Add your first brand</Link>
             </div>
           ) : (
-            <table className="adm-table">
+            <table className="adm-table adm-table-cards">
               <thead>
                 <tr><th>Logo</th><th>Name</th><th>Slug</th><th>Order</th><th>Actions</th></tr>
               </thead>
               <tbody>
                 {brands.map(b => (
                   <tr key={b._id}>
-                    <td>
+                    <td data-label="Logo">
                       {b.logoUrl
-                        ? <img src={b.logoUrl} alt={b.name} style={{ height: 36, maxWidth: 80, objectFit: 'contain' }} />
-                        : <span style={{ color: '#9ca3af', fontSize: 12 }}>No logo</span>}
+                        ? <img src={b.logoUrl} alt={b.name} style={{ height: 34, maxWidth: 86, objectFit: 'contain' }} />
+                        : <span style={{ color: 'var(--muted)', fontSize: 12 }}>No logo</span>}
                     </td>
-                    <td><b>{b.name}</b></td>
-                    <td><span className="badge badge-gray">{b.slug}</span></td>
-                    <td>{b.order}</td>
-                    <td>
+                    <td className="cell-primary"><b>{b.name}</b></td>
+                    <td data-label="Slug"><span className="badge badge-gray">{b.slug}</span></td>
+                    <td data-label="Order">{b.order}</td>
+                    <td className="cell-actions">
                       <div className="actions">
                         <Link href={`/admin/brands/${b._id}/edit`} className="btn-adm btn-adm-ghost btn-adm-sm">Edit</Link>
                         <BrandDeleteBtn id={b._id} name={b.name} />

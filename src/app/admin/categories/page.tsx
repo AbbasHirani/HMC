@@ -31,14 +31,14 @@ export default async function CategoriesPage() {
           <Link href="/admin/categories/new" className="btn-adm btn-adm-primary">+ Add category</Link>
         </div>
 
-        <div className="adm-table-wrap">
+        <div className="adm-table-wrap cards-mobile">
           {cats.length === 0 ? (
             <div className="adm-empty">
               <p>No categories yet.</p>
               <Link href="/admin/categories/new" className="btn-adm btn-adm-primary">Add your first category</Link>
             </div>
           ) : (
-            <table className="adm-table">
+            <table className="adm-table adm-table-cards">
               <thead>
                 <tr>
                   <th>Name</th><th>Slug</th><th>Icon</th><th>Subcategories</th><th>Order</th><th>Actions</th>
@@ -47,12 +47,12 @@ export default async function CategoriesPage() {
               <tbody>
                 {cats.map(c => (
                   <tr key={c._id}>
-                    <td><b>{c.name}</b></td>
-                    <td><span className="badge badge-gray">{c.slug}</span></td>
-                    <td>{c.icon}</td>
-                    <td><span className="badge badge-blue">{c.subCount}</span></td>
-                    <td>{c.order}</td>
-                    <td>
+                    <td className="cell-primary"><b>{c.name}</b></td>
+                    <td data-label="Slug"><span className="badge badge-gray">{c.slug}</span></td>
+                    <td data-label="Icon">{c.icon}</td>
+                    <td data-label="Subcategories"><span className="badge badge-blue">{c.subCount}</span></td>
+                    <td data-label="Order">{c.order}</td>
+                    <td className="cell-actions">
                       <div className="actions">
                         <Link href={`/admin/categories/${c._id}/edit`} className="btn-adm btn-adm-ghost btn-adm-sm">Edit</Link>
                         <CatDeleteBtn id={c._id} name={c.name} />

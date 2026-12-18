@@ -28,8 +28,8 @@ export default async function UseCasesPage() {
         </div>
 
         {/* Add form */}
-        <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: '22px 24px', marginBottom: 28 }}>
-          <p style={{ margin: '0 0 14px', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.07em', color: '#9ca3af' }}>
+        <div className="adm-card" style={{ marginBottom: 20 }}>
+          <p style={{ margin: '0 0 12px', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--muted)' }}>
             New use case
           </p>
           <AddUseCaseForm />
@@ -37,16 +37,18 @@ export default async function UseCasesPage() {
 
         {/* Tag pills */}
         {useCases.length === 0 ? (
-          <div className="adm-empty">
-            <p>No use cases yet.</p>
-            <p style={{ fontSize: 13, color: '#9ca3af' }}>
-              Add some above — e.g. &ldquo;Home Use&rdquo;, &ldquo;Agriculture&rdquo;, &ldquo;Industrial&rdquo;, &ldquo;Car Washing&rdquo;, &ldquo;Swimming Pool&rdquo;, &ldquo;Fire Fighting&rdquo;.
-            </p>
+          <div className="adm-card">
+            <div className="adm-empty">
+              <p>No use cases yet.</p>
+              <p style={{ fontSize: 13, color: 'var(--muted)' }}>
+                Add some above — e.g. &ldquo;Home Use&rdquo;, &ldquo;Agriculture&rdquo;, &ldquo;Industrial&rdquo;, &ldquo;Car Washing&rdquo;, &ldquo;Swimming Pool&rdquo;, &ldquo;Fire Fighting&rdquo;.
+              </p>
+            </div>
           </div>
         ) : (
-          <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: '22px 24px' }}>
-            <p style={{ margin: '0 0 16px', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.07em', color: '#9ca3af' }}>
-              All tags
+          <div className="adm-card">
+            <p style={{ margin: '0 0 14px', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.07em', color: 'var(--muted)' }}>
+              All tags ({useCases.length})
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               {useCases.map(uc => (
@@ -54,9 +56,9 @@ export default async function UseCasesPage() {
                   key={uc._id}
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 8,
-                    padding: '7px 14px', borderRadius: 999,
+                    padding: '8px 14px', borderRadius: 999,
                     background: 'var(--navy)', color: '#fff',
-                    fontSize: 13, fontWeight: 600,
+                    fontSize: 13.5, fontWeight: 600,
                   }}
                 >
                   {uc.name}

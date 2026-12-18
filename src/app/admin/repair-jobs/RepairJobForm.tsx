@@ -1,5 +1,6 @@
 'use client';
 import { useState, useRef } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 const TAGS = ['Pump Repair', 'Filter Service', 'Motor Rewind', 'Compressor', 'Hydraulic', 'Reconditioning', 'Other'];
@@ -103,11 +104,11 @@ export default function RepairJobForm({ mode, id, initial }: Props) {
       <div className="adm-form-section">
         <h3>Photo</h3>
         {preview ? (
-          <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
-            <div style={{ width: 200, height: 140, border: '1px solid #e5e7eb', borderRadius: 10, background: '#f9fafb', overflow: 'hidden' }}>
+          <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ width: 200, maxWidth: '100%', height: 140, border: '1px solid #e5e7eb', borderRadius: 10, background: '#f9fafb', overflow: 'hidden' }}>
               <img src={preview} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="btn-adm btn-adm-ghost btn-adm-sm" type="button" onClick={() => fileRef.current?.click()}>Change photo</button>
               <button className="btn-adm btn-adm-danger btn-adm-sm" type="button" onClick={removeImage}>Remove</button>
             </div>
@@ -122,11 +123,11 @@ export default function RepairJobForm({ mode, id, initial }: Props) {
         <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => e.target.files?.[0] && handleFile(e.target.files[0])} />
       </div>
 
-      <div style={{ display: 'flex', gap: 10 }}>
+      <div className="adm-form-actions">
         <button className="btn-adm btn-adm-primary" onClick={save} disabled={saving} type="button">
           {saving ? 'Saving…' : mode === 'new' ? 'Add job' : 'Save changes'}
         </button>
-        <a href="/admin/repair-jobs" className="btn-adm btn-adm-ghost">Cancel</a>
+        <Link href="/admin/repair-jobs" className="btn-adm btn-adm-ghost">Cancel</Link>
       </div>
     </div>
   );

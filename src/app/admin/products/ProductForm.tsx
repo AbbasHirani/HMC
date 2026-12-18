@@ -1,5 +1,6 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { compressImageFile } from '@/lib/imageCompress';
 import ReactCrop, { Crop, PixelCrop, centerCrop } from 'react-image-crop';
@@ -764,7 +765,7 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
               <tr key={i}>
                 <td><input value={s.key} onChange={e => updateSpec(i, 'key', e.target.value)} placeholder="e.g. Phase" /></td>
                 <td><input value={s.value} onChange={e => updateSpec(i, 'value', e.target.value)} placeholder="e.g. Single phase" /></td>
-                <td><button type="button" onClick={() => removeSpec(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', fontSize: 16 }}>×</button></td>
+                <td><button type="button" onClick={() => removeSpec(i)} aria-label="Remove spec" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', fontSize: 18, width: 34, height: 34, display: 'inline-grid', placeItems: 'center', borderRadius: 6 }}>×</button></td>
               </tr>
             ))}
           </tbody>
@@ -787,18 +788,18 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
         <input ref={fileRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => e.target.files && handleFileSelect(e.target.files)} />
 
         {/* Compression controls */}
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', margin: '8px 0 12px' }}>
-          <label style={{ fontSize: 13 }}>
+        <div className="adm-compress-bar">
+          <label>
             Max width
-            <input type="number" value={compressMaxWidth} onChange={e => setCompressMaxWidth(Number(e.target.value) || 0)} style={{ marginLeft: 8, width: 96 }} />
+            <input type="number" className="adm-input" value={compressMaxWidth} onChange={e => setCompressMaxWidth(Number(e.target.value) || 0)} style={{ width: 92, padding: '6px 9px' }} />
           </label>
-          <label style={{ fontSize: 13 }}>
+          <label>
             Quality
-            <input type="range" min={0.4} max={0.95} step={0.01} value={compressQuality} onChange={e => setCompressQuality(Number(e.target.value))} style={{ marginLeft: 8 }} />
-            <span style={{ marginLeft: 6 }}>{Math.round(compressQuality * 100)}%</span>
+            <input type="range" min={0.4} max={0.95} step={0.01} value={compressQuality} onChange={e => setCompressQuality(Number(e.target.value))} />
+            <span>{Math.round(compressQuality * 100)}%</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-            <input type="checkbox" checked={convertToWebp} onChange={e => setConvertToWebp(e.target.checked)} /> Convert to WebP
+          <label>
+            <input type="checkbox" checked={convertToWebp} onChange={e => setConvertToWebp(e.target.checked)} style={{ width: 16, height: 16 }} /> Convert to WebP
           </label>
           <button
             type="button"
@@ -816,7 +817,7 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
                     }
                   }
             }}
-            className="btn-adm btn-adm-ghost"
+            className="btn-adm btn-adm-ghost btn-adm-sm"
           >Recompress</button>
         </div>
 
@@ -838,33 +839,33 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
               }
 
               return (
-                <div key={img.id ?? i} style={{ display: 'flex', gap: 14, alignItems: 'flex-start', padding: '10px 12px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 10 }}>
-                  <div className="img-preview" style={{ flexShrink: 0, position: 'relative' }}>
-                    <img src={previewSrc} alt={`Image ${i + 1}`} style={{ width: 140, height: 100, objectFit: 'cover' }} />
+                <div key={img.id ?? i} className="adm-media-card">
+                  <div className="img-preview adm-media-preview">
+                    <img src={previewSrc} alt={`Image ${i + 1}`} />
                     {i === 0 ? (
                       <span className="img-main-badge">MAIN</span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => makeMain(i)}
-                        style={{ position: 'absolute', bottom: '6px', left: '6px', background: 'rgba(30,29,92,.8)', color: '#fff', fontSize: '9.5px', fontWeight: 800, padding: '3px 6px', borderRadius: '4px', letterSpacing: '.05em', textTransform: 'uppercase', cursor: 'pointer', border: 'none', transition: '.15s' }}
+                        style={{ position: 'absolute', bottom: '6px', left: '6px', background: 'rgba(30,29,92,.85)', color: '#fff', fontSize: '10px', fontWeight: 800, padding: '4px 7px', borderRadius: '5px', letterSpacing: '.04em', textTransform: 'uppercase', cursor: 'pointer', border: 'none', transition: '.15s' }}
                         onMouseOver={(e) => e.currentTarget.style.background = 'var(--navy)'}
-                        onMouseOut={(e) => e.currentTarget.style.background = 'rgba(30,29,92,.8)'}
+                        onMouseOut={(e) => e.currentTarget.style.background = 'rgba(30,29,92,.85)'}
                       >
                         Set Main
                       </button>
                     )}
-                    <button className="img-del" type="button" onClick={() => removeImage(i)} style={{ position: 'absolute', top: 6, right: 6 }}>×</button>
+                    <button className="img-del" type="button" onClick={() => removeImage(i)} aria-label="Remove image">×</button>
                   </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ flex: 1, minWidth: 0, width: '100%' }}>
                     <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 5 }}>
                       Alt text (SEO) {!(img.alt || '').trim() && <span style={{ color: '#16a34a', textTransform: 'none', fontWeight: 600 }}>· auto</span>}
                     </label>
                     <input
+                      className="adm-input"
                       value={img.alt}
                       onChange={e => updateAlt(i, e.target.value)}
                       placeholder={autoAlt(i)}
-                      style={{ width: '100%' }}
                     />
                     <div style={{ marginTop: 8, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
                       {!isExisting && (
@@ -896,7 +897,7 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
       <div className="adm-form-section">
         <h3>Product videos <span style={{ fontWeight: 400, fontSize: 11, color: '#9ca3af', textTransform: 'none' }}>(optional)</span></h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <div>
             <button type="button" className="btn-adm btn-adm-ghost" onClick={() => videoFileRef.current?.click()}>
               Upload Video (MP4/WebM)
             </button>
@@ -910,25 +911,25 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
                 e.target.value = '';
               }}
             />
-            <div style={{ display: 'flex', flex: 1, minWidth: 240, gap: 8 }}>
-              <input
-                value={videoUrlInput}
-                onChange={e => { setVideoUrlInput(e.target.value); if (videoUrlError) setVideoUrlError(''); }}
-                onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addVideoUrl())}
-                placeholder="Paste direct video link (Cloudinary / MP4 / WebM URL)…"
-                style={{ flex: 1 }}
-              />
-              <button type="button" className="btn-adm btn-adm-ghost" onClick={addVideoUrl}>Add Video Link</button>
-            </div>
+          </div>
+          <div className="adm-inline-row">
+            <input
+              className="adm-input"
+              value={videoUrlInput}
+              onChange={e => { setVideoUrlInput(e.target.value); if (videoUrlError) setVideoUrlError(''); }}
+              onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addVideoUrl())}
+              placeholder="Paste direct video link (Cloudinary / MP4 / WebM URL)…"
+            />
+            <button type="button" className="btn-adm btn-adm-ghost" onClick={addVideoUrl}>Add Video Link</button>
           </div>
           {videoUrlError && <span style={{ color: '#dc2626', fontSize: 12 }}>{videoUrlError}</span>}
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="adm-inline-row">
             <input
+              className="adm-input"
               value={ytInput}
               onChange={e => setYtInput(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addYoutubeVideo())}
               placeholder="Or paste YouTube URL here…"
-              style={{ flex: 1 }}
             />
             <button type="button" className="btn-adm btn-adm-ghost" onClick={addYoutubeVideo}>Add YouTube</button>
           </div>
@@ -942,17 +943,15 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
               const previewSrc = vid.stateType === 'new_upload' ? vid.previewUrl : vid.url;
               const caption    = vid.stateType === 'new_upload' ? vid.file.name  : vid.url;
               return (
-                <div key={vid.id ?? i} style={{ display: 'flex', gap: 14, alignItems: 'flex-start', padding: '10px 12px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 10, position: 'relative' }}>
-                  <button className="img-del" type="button" onClick={() => removeVideo(i)} style={{ position: 'absolute', top: 6, right: 6, zIndex: 10 }}>×</button>
-                  <div style={{ flexShrink: 0, width: 180, height: 100, background: '#000', borderRadius: 8, overflow: 'hidden', position: 'relative' }}>
+                <div key={vid.id ?? i} className="adm-media-card">
+                  <button className="img-del" type="button" onClick={() => removeVideo(i)} aria-label="Remove video" style={{ zIndex: 10 }}>×</button>
+                  <div className="adm-video-frame">
                     {vid.type === 'youtube' ? (
-                      <iframe width="180" height="100" src={previewSrc.includes('watch?v=') ? previewSrc.replace('watch?v=', 'embed/') : previewSrc} frameBorder="0" allowFullScreen></iframe>
+                      <iframe src={previewSrc.includes('watch?v=') ? previewSrc.replace('watch?v=', 'embed/') : previewSrc} frameBorder="0" allowFullScreen></iframe>
                     ) : (
                       <>
                         <video 
                           src={previewSrc} 
-                          width="180" 
-                          height="100" 
                           style={{ objectFit: 'cover' }} 
                           controls 
                           muted 
@@ -969,7 +968,7 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
                       </>
                     )}
                   </div>
-                  <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                  <div style={{ flex: 1, minWidth: 0, width: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingRight: 28 }}>
                     <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--navy)' }}>
                       {vid.type === 'youtube'
                         ? 'YouTube Video'
@@ -1082,19 +1081,19 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
       </div>
 
       {/* Actions */}
-      <div style={{ display: 'flex', gap: 10 }}>
+      <div className="adm-form-actions">
         <button className="btn-adm btn-adm-orange" onClick={save} disabled={saving} type="button">
           {saving ? 'Saving and uploading…' : mode === 'new' ? 'Create product' : 'Save changes'}
         </button>
-        <a href="/admin/products" className="btn-adm btn-adm-ghost">Cancel</a>
+        <Link href="/admin/products" className="btn-adm btn-adm-ghost">Cancel</Link>
       </div>
       {/* Cropper Modal */}
       {cropImgSrc && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.85)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div style={{ background: '#fff', borderRadius: 12, padding: 24, maxWidth: '90vw', maxHeight: '90vh', display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <h3 style={{ margin: 0, fontSize: 18 }}>Crop Image (Free-form)</h3>
+        <div className="adm-crop-modal">
+          <div className="adm-crop-dialog">
+            <h3 style={{ margin: 0, fontSize: 17 }}>Crop Image (Free-form)</h3>
             <p style={{ margin: 0, fontSize: 13, color: '#6b7280' }}>Draw a box tightly around the product. It doesn&apos;t have to be a square! The website will automatically fit whatever shape you crop perfectly into the grid.</p>
-            <div style={{ overflow: 'auto', flex: 1, display: 'flex', justifyContent: 'center', background: '#f3f4f6', borderRadius: 8 }}>
+            <div style={{ overflow: 'auto', flex: 1, display: 'flex', justifyContent: 'center', background: '#f3f4f6', borderRadius: 8, padding: 10 }}>
               <ReactCrop
                 crop={crop}
                 onChange={(_, percentCrop) => setCrop(percentCrop)}
@@ -1106,13 +1105,13 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
                   alt="Crop preview"
                   src={cropImgSrc}
                   onLoad={onImageLoad}
-                  style={{ maxHeight: '60vh', width: 'auto', display: 'block' }}
+                  style={{ maxHeight: '55dvh', width: 'auto', display: 'block' }}
                 />
               </ReactCrop>
             </div>
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 8 }}>
+            <div className="adm-form-actions" style={{ justifyContent: 'flex-end' }}>
               <button type="button" onClick={handleCropCancel} className="btn-adm btn-adm-ghost">Cancel</button>
-              <button type="button" onClick={handleCropSave} className="btn-adm btn-adm-orange">Crop & Save</button>
+              <button type="button" onClick={handleCropSave} className="btn-adm btn-adm-orange">Crop &amp; Save</button>
             </div>
           </div>
         </div>

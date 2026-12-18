@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { sql } from '@/lib/db';
 import CategoryForm from '../../CategoryForm';
@@ -28,7 +29,7 @@ export default async function EditCategoryPage({ params }: Props) {
       <div className="adm-content">
         <div className="adm-ph">
           <h2>Edit: {cat!.name as string}</h2>
-          <a href="/admin/categories" className="btn-adm btn-adm-ghost">← Back</a>
+          <Link href="/admin/categories" className="btn-adm btn-adm-ghost">← Back</Link>
         </div>
         <CategoryForm
           mode="edit"

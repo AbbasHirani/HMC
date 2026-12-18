@@ -53,42 +53,44 @@ export default function EnquiryRow({ enquiry: e }: { enquiry: Enquiry }) {
 
   return (
     <tr style={{ opacity: busy ? 0.5 : 1 }}>
-      <td style={{ whiteSpace: 'nowrap', fontSize: 12.5, color: '#6b7280' }}>{fmtDate(e.createdAt)}</td>
-      <td>
+      <td data-label="When" style={{ whiteSpace: 'nowrap', fontSize: 12.5, color: 'var(--slate)' }}>{fmtDate(e.createdAt)}</td>
+      <td data-label="Via">
         <span style={{
           display: 'inline-block', padding: '3px 10px', borderRadius: 999,
           fontSize: 11.5, fontWeight: 800, letterSpacing: '.02em',
           background: e.source === 'chat' ? '#ede9fe' : '#e0f2fe',
           color: e.source === 'chat' ? '#6d28d9' : '#0369a1',
         }}>
-          {e.source === 'chat' ? '🤖 Hira' : 'Form'}
+          {e.source === 'chat' ? 'Hira' : 'Form'}
         </span>
       </td>
-      <td>
+      <td data-label="Product">
         {e.productSlug
-          ? <a href={`/product/${e.productSlug}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--navy)', fontWeight: 700 }}>{e.productName ?? e.productSlug}</a>
+          ? <a href={`/product/${e.productSlug}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--navy)', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 2 }}>{e.productName ?? e.productSlug}</a>
           : <b>{e.productName ?? '—'}</b>}
       </td>
-      <td><b>{e.name ?? '—'}</b></td>
-      <td style={{ fontSize: 13 }}>
-        {e.phone && <a href={`tel:${e.phone}`} style={{ display: 'block', color: 'var(--navy)', fontWeight: 600 }}>{e.phone}</a>}
-        {e.email && <a href={`mailto:${e.email}`} style={{ display: 'block', color: '#6b7280' }}>{e.email}</a>}
-        {!e.phone && !e.email && '—'}
+      <td className="cell-primary"><b>{e.name ?? 'Customer'}</b></td>
+      <td data-label="Contact" style={{ fontSize: 13 }}>
+        <div>
+          {e.phone && <a href={`tel:${e.phone}`} style={{ display: 'block', color: 'var(--navy)', fontWeight: 700 }}>{e.phone}</a>}
+          {e.email && <a href={`mailto:${e.email}`} style={{ display: 'block', color: 'var(--slate)', wordBreak: 'break-all' }}>{e.email}</a>}
+          {!e.phone && !e.email && '—'}
+        </div>
       </td>
-      <td style={{ maxWidth: 260, fontSize: 13, color: '#4b5563' }}>
+      <td data-label="Message" className="cell-stack" style={{ maxWidth: 280, fontSize: 13, color: 'var(--slate)' }}>
         <span style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={e.message ?? ''}>
           {e.message ?? '—'}
         </span>
       </td>
-      <td>
+      <td data-label="Status">
         <select
           value={e.status}
           disabled={busy}
           onChange={ev => setStatus(ev.target.value)}
           style={{
-            padding: '5px 10px', borderRadius: 999, border: 'none',
-            background: ss.bg, color: ss.fg, fontWeight: 700, fontSize: 12.5,
-            cursor: 'pointer', appearance: 'auto',
+            padding: '7px 12px', borderRadius: 999, border: 'none',
+            background: ss.bg, color: ss.fg, fontWeight: 700, fontSize: 13,
+            cursor: 'pointer', appearance: 'auto', minHeight: 34,
           }}
         >
           <option value="new">New</option>
@@ -96,8 +98,13 @@ export default function EnquiryRow({ enquiry: e }: { enquiry: Enquiry }) {
           <option value="closed">Closed</option>
         </select>
       </td>
-      <td>
-        <button className="btn-adm btn-adm-danger btn-adm-sm" onClick={del} disabled={busy}>Delete</button>
+      <td className="cell-actions">
+        <div className="actions">
+          {e.phone && (
+            <a href={`tel:${e.phone}`} className="btn-adm btn-adm-ghost btn-adm-sm">Call</a>
+          )}
+          <button className="btn-adm btn-adm-danger btn-adm-sm" onClick={del} disabled={busy}>Delete</button>
+        </div>
       </td>
     </tr>
   );

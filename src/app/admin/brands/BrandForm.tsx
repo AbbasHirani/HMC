@@ -1,5 +1,6 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ReactCrop, { Crop, PixelCrop, centerCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
@@ -219,11 +220,11 @@ export default function BrandForm({ mode, id, initial }: Props) {
       <div className="adm-form-section">
         <h3>Brand logo <span style={{ fontWeight: 400, fontSize: 11, color: '#9ca3af', textTransform: 'none' }}>(PNG with transparent background recommended)</span></h3>
         {preview ? (
-          <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ width: 140, height: 80, border: '1px solid #e5e7eb', borderRadius: 10, background: '#f9fafb', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
               <img src={preview} alt="Logo preview" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="btn-adm btn-adm-ghost btn-adm-sm" type="button" onClick={() => fileRef.current?.click()}>Change logo</button>
               <button className="btn-adm btn-adm-danger btn-adm-sm" type="button" onClick={removeLogo}>Remove</button>
             </div>
@@ -253,7 +254,7 @@ export default function BrandForm({ mode, id, initial }: Props) {
       </div>
 
       <div className="adm-form-section">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
           <h3 style={{ margin: 0 }}>SEO <span style={{ fontWeight: 400, fontSize: 11, color: '#9ca3af', textTransform: 'none' }}>(optional — override auto-generated values)</span></h3>
           <button
             type="button"
@@ -312,20 +313,20 @@ export default function BrandForm({ mode, id, initial }: Props) {
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 10 }}>
+      <div className="adm-form-actions">
         <button className="btn-adm btn-adm-primary" onClick={save} disabled={saving} type="button">
           {saving ? 'Saving…' : mode === 'new' ? 'Create brand' : 'Save changes'}
         </button>
-        <a href="/admin/brands" className="btn-adm btn-adm-ghost">Cancel</a>
+        <Link href="/admin/brands" className="btn-adm btn-adm-ghost">Cancel</Link>
       </div>
 
       {/* Cropper Modal */}
       {cropImgSrc && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.85)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div style={{ background: '#fff', borderRadius: 12, padding: 24, maxWidth: '90vw', maxHeight: '90vh', display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <h3 style={{ margin: 0, fontSize: 18 }}>Crop Brand Logo</h3>
+        <div className="adm-crop-modal">
+          <div className="adm-crop-dialog">
+            <h3 style={{ margin: 0, fontSize: 17 }}>Crop Brand Logo</h3>
             <p style={{ margin: 0, fontSize: 13, color: '#6b7280' }}>Crop out any extra transparent space around the logo so it fits perfectly in the product cards.</p>
-            <div style={{ overflow: 'auto', flex: 1, display: 'flex', justifyContent: 'center', background: '#e5e7eb', borderRadius: 8, padding: 20 }}>
+            <div style={{ overflow: 'auto', flex: 1, display: 'flex', justifyContent: 'center', background: '#e5e7eb', borderRadius: 8, padding: 14 }}>
               <ReactCrop
                 crop={crop}
                 onChange={(_, percentCrop) => setCrop(percentCrop)}
@@ -337,13 +338,13 @@ export default function BrandForm({ mode, id, initial }: Props) {
                   alt="Crop preview"
                   src={cropImgSrc}
                   onLoad={onImageLoad}
-                  style={{ maxHeight: '50vh', width: 'auto', display: 'block', background: '#fff' }}
+                  style={{ maxHeight: '50dvh', width: 'auto', display: 'block', background: '#fff' }}
                 />
               </ReactCrop>
             </div>
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 8 }}>
+            <div className="adm-form-actions" style={{ justifyContent: 'flex-end' }}>
               <button type="button" onClick={handleCropCancel} className="btn-adm btn-adm-ghost">Cancel</button>
-              <button type="button" onClick={handleCropSave} className="btn-adm btn-adm-orange">Crop & Save</button>
+              <button type="button" onClick={handleCropSave} className="btn-adm btn-adm-orange">Crop &amp; Save</button>
             </div>
           </div>
         </div>

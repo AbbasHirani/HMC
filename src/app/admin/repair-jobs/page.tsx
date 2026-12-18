@@ -27,29 +27,29 @@ export default async function RepairJobsAdminPage() {
           <Link href="/admin/repair-jobs/new" className="btn-adm btn-adm-primary">+ Add job</Link>
         </div>
 
-        <div className="adm-table-wrap">
+        <div className="adm-table-wrap cards-mobile">
           {jobs.length === 0 ? (
             <div className="adm-empty">
               <p>No repair jobs yet. Add your first one to showcase your work.</p>
               <Link href="/admin/repair-jobs/new" className="btn-adm btn-adm-primary">Add first job</Link>
             </div>
           ) : (
-            <table className="adm-table">
+            <table className="adm-table adm-table-cards">
               <thead>
                 <tr><th>Photo</th><th>Title</th><th>Tag</th><th>Order</th><th>Actions</th></tr>
               </thead>
               <tbody>
                 {jobs.map(j => (
                   <tr key={j._id}>
-                    <td>
+                    <td data-label="Photo">
                       {j.imageUrl
                         ? <img src={j.imageUrl} alt={j.title} style={{ height: 48, width: 72, objectFit: 'cover', borderRadius: 6 }} />
-                        : <span style={{ color: '#9ca3af', fontSize: 12 }}>No photo</span>}
+                        : <span style={{ color: 'var(--muted)', fontSize: 12 }}>No photo</span>}
                     </td>
-                    <td><b>{j.title}</b></td>
-                    <td>{j.tag ? <span className="badge badge-gray">{j.tag}</span> : '—'}</td>
-                    <td>{j.order}</td>
-                    <td>
+                    <td className="cell-primary"><b>{j.title}</b></td>
+                    <td data-label="Tag">{j.tag ? <span className="badge badge-gray">{j.tag}</span> : '—'}</td>
+                    <td data-label="Order">{j.order}</td>
+                    <td className="cell-actions">
                       <div className="actions">
                         <Link href={`/admin/repair-jobs/${j._id}/edit`} className="btn-adm btn-adm-ghost btn-adm-sm">Edit</Link>
                         <RepairJobDeleteBtn id={j._id} title={j.title} />

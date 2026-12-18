@@ -1,5 +1,6 @@
 'use client';
 import { useState, useRef } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 const ICONS = ['drop', 'filter', 'wave', 'spray', 'gauge', 'wrench', 'shield', 'truck', 'check', 'phone'];
@@ -222,7 +223,7 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
           <div className="form-field">
             <label>Slug</label>
             <input value={slug} onChange={e => setSlug(slugify(e.target.value))} placeholder="water-pumps" />
-            <span className="hint">Auto-generated from name. URL: /catalogue?cat={slug || 'slug'}</span>
+            <span className="hint">Auto-generated from name. URL: /catalogue/{slug || 'slug'}</span>
           </div>
         </div>
         <div className="form-row">
@@ -253,7 +254,7 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
 
       {/* Category SEO */}
       <div className="adm-form-section">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
           <h3 style={{ margin: 0 }}>SEO Settings <span style={{ fontWeight: 400, fontSize: 11, color: '#9ca3af', textTransform: 'none' }}>(optional)</span></h3>
           <button
             type="button"
@@ -296,7 +297,7 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
       <div className="adm-form-section">
         <h3>Category image <span style={{ fontWeight: 400, fontSize: 11, color: '#9ca3af', textTransform: 'none' }}>(optional — used on category card)</span></h3>
         {imageUrl || imagePreviewUrl ? (
-          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
             <img src={(imagePreviewUrl || imageUrl)!} alt="Category" style={{ width: 120, height: 90, objectFit: 'cover', borderRadius: 8, border: '1px solid #e5e7eb' }} />
             <button className="btn-adm btn-adm-danger btn-adm-sm" onClick={removeImage} type="button">Remove</button>
           </div>
@@ -323,64 +324,56 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
             {subs.map((sub, i) => (
               <div className="sub-item" key={i}>
                 {editSubId === String(i) ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
-                    <div style={{ display: 'flex', gap: 8 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minWidth: 0, width: '100%' }}>
+                    <div className="adm-inline-row">
                       <input
                         value={editSubName}
                         onChange={e => setEditSubName(e.target.value)}
                         className="adm-input"
-                        style={{ padding: '7px 12px', flex: 1 }}
                         autoFocus
                       />
-                      <button className="btn-adm btn-adm-primary btn-adm-sm" type="button" onClick={() => saveEditSub(i)}>Save</button>
-                      <button className="btn-adm btn-adm-ghost btn-adm-sm" type="button" onClick={() => setEditSubId(null)}>Cancel</button>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button className="btn-adm btn-adm-primary btn-adm-sm" type="button" onClick={() => saveEditSub(i)} style={{ flex: 1 }}>Save</button>
+                        <button className="btn-adm btn-adm-ghost btn-adm-sm" type="button" onClick={() => setEditSubId(null)} style={{ flex: 1 }}>Cancel</button>
+                      </div>
                     </div>
                     <textarea
                       value={editSubBlurb}
                       onChange={e => setEditSubBlurb(e.target.value)}
                       className="adm-input"
                       placeholder="Optional blurb/description for this subcategory..."
-                      style={{ minHeight: 60, padding: '7px 12px', resize: 'vertical' }}
+                      style={{ minHeight: 64, resize: 'vertical' }}
                     />
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
-                        <input
-                          value={editSubSeoTitle}
-                          onChange={e => setEditSubSeoTitle(e.target.value)}
-                          className="adm-input"
-                          placeholder="Custom Meta Title..."
-                          style={{ padding: '7px 12px' }}
-                        />
-                        <input
-                          value={editSubSeoDescription}
-                          onChange={e => setEditSubSeoDescription(e.target.value)}
-                          className="adm-input"
-                          placeholder="Custom Meta Description..."
-                          style={{ padding: '7px 12px' }}
-                        />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <input
+                        value={editSubSeoTitle}
+                        onChange={e => setEditSubSeoTitle(e.target.value)}
+                        className="adm-input"
+                        placeholder="Custom Meta Title..."
+                      />
+                      <input
+                        value={editSubSeoDescription}
+                        onChange={e => setEditSubSeoDescription(e.target.value)}
+                        className="adm-input"
+                        placeholder="Custom Meta Description..."
+                      />
+                      <div>
+                        <button
+                          type="button"
+                          onClick={generateSubSeoWithAi}
+                          disabled={subAiBusy}
+                          className="btn-adm btn-adm-ghost btn-adm-sm"
+                        >
+                          <span>✨</span>
+                          {subAiBusy ? 'Generating…' : 'Auto-fill SEO & Desc'}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={generateSubSeoWithAi}
-                        disabled={subAiBusy}
-                        style={{
-                          display: 'inline-flex', alignItems: 'center', gap: 4,
-                          padding: '6px 10px', borderRadius: 6,
-                          background: subAiBusy ? '#e5e7eb' : '#fff',
-                          color: subAiBusy ? '#9ca3af' : 'var(--navy)',
-                          border: '1px solid #e5e7eb', cursor: subAiBusy ? 'wait' : 'pointer',
-                          fontSize: 11, fontWeight: 600, flexShrink: 0,
-                        }}
-                      >
-                        <span style={{ fontSize: 13 }}>✨</span>
-                        {subAiBusy ? 'Wait…' : 'Auto-fill SEO & Desc'}
-                      </button>
                     </div>
                   </div>
                 ) : (
                   <>
                     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: 4, minWidth: 0 }}>
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                         <span className="sub-item-name">{sub.name}</span>
                         <span className="sub-item-slug">{sub.slug}</span>
                       </div>
@@ -390,8 +383,10 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
                         </span>
                       )}
                     </div>
-                    <button className="btn-adm btn-adm-ghost btn-adm-sm" style={{ flexShrink: 0 }} type="button" onClick={() => startEditSub(i)}>Edit</button>
-                    <button className="btn-adm btn-adm-danger btn-adm-sm" style={{ flexShrink: 0 }} type="button" onClick={() => removeSub(i)}>×</button>
+                    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                      <button className="btn-adm btn-adm-ghost btn-adm-sm" type="button" onClick={() => startEditSub(i)}>Edit</button>
+                      <button className="btn-adm btn-adm-danger btn-adm-sm" type="button" onClick={() => removeSub(i)} aria-label={`Remove ${sub.name}`}>×</button>
+                    </div>
                   </>
                 )}
               </div>
@@ -399,14 +394,13 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
           </div>
         )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="adm-inline-row">
             <input
               value={newSubName}
               onChange={e => setNewSubName(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addSub())}
               placeholder="New subcategory name…"
               className="adm-input"
-              style={{ flex: 1 }}
             />
             <button className="btn-adm btn-adm-ghost" type="button" onClick={addSub}>+ Add</button>
           </div>
@@ -415,17 +409,17 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
             onChange={e => setNewSubBlurb(e.target.value)}
             placeholder="Optional blurb/description for the new subcategory..."
             className="adm-input"
-            style={{ minHeight: 60, padding: '7px 12px', resize: 'vertical' }}
+            style={{ minHeight: 64, resize: 'vertical' }}
           />
         </div>
       </div>
 
       {/* Actions */}
-      <div style={{ display: 'flex', gap: 10 }}>
+      <div className="adm-form-actions">
         <button className="btn-adm btn-adm-primary" onClick={save} disabled={saving} type="button">
           {saving ? 'Saving and uploading…' : mode === 'new' ? 'Create category' : 'Save changes'}
         </button>
-        <a href="/admin/categories" className="btn-adm btn-adm-ghost">Cancel</a>
+        <Link href="/admin/categories" className="btn-adm btn-adm-ghost">Cancel</Link>
       </div>
     </div>
   );

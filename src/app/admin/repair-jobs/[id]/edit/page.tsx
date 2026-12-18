@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { sql } from '@/lib/db';
 import RepairJobForm from '../../RepairJobForm';
@@ -12,6 +13,10 @@ export default async function EditRepairJobPage({ params }: { params: Promise<{ 
     <>
       <div className="adm-topbar"><h1>Edit Repair Job</h1></div>
       <div className="adm-content">
+        <div className="adm-ph">
+          <h2>Edit: {j.title as string}</h2>
+          <Link href="/admin/repair-jobs" className="btn-adm btn-adm-ghost">← Back</Link>
+        </div>
         <RepairJobForm
           mode="edit"
           id={id}

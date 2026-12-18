@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { sql } from '@/lib/db';
 import ProductForm from '../ProductForm';
 
@@ -32,7 +33,7 @@ export default async function NewProductPage() {
       <div className="adm-content">
         <div className="adm-ph">
           <h2>Add product</h2>
-          <a href="/admin/products" className="btn-adm btn-adm-ghost">← Back</a>
+          <Link href="/admin/products" className="btn-adm btn-adm-ghost">← Back</Link>
         </div>
         {cats.length === 0 ? (
           <div style={{ padding: 24, background: '#fff3cd', border: '1px solid #ffc107', borderRadius: 10 }}>

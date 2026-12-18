@@ -32,27 +32,27 @@ export default function AddUseCaseForm() {
   }
 
   return (
-    <div style={{ marginBottom: 32 }}>
+    <div>
       {error && <div className="adm-err" style={{ marginBottom: 10 }}>{error}</div>}
-      <div style={{ display: 'flex', gap: 10 }}>
+      <div className="adm-inline-row">
         <input
+          className="adm-input"
           value={name}
           onChange={e => setName(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && add()}
-          placeholder="e.g. Home Use, Agriculture, Car Washing, Industrial…"
-          style={{ flex: 1 }}
+          placeholder="e.g. Home Use, Agriculture, Car Washing…"
         />
         <button
+          type="button"
           className="btn-adm btn-adm-primary"
           onClick={add}
           disabled={saving || !name.trim()}
-          style={{ whiteSpace: 'nowrap' }}
         >
           {saving ? 'Adding…' : '+ Add'}
         </button>
       </div>
-      <p style={{ margin: '7px 0 0', fontSize: 12, color: '#9ca3af' }}>
-        Press Enter or click Add. Slug auto-generated.
+      <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--muted)' }}>
+        Press Enter or tap Add. Slug is auto-generated.
       </p>
     </div>
   );

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import BrandForm from '../BrandForm';
 
 export default function NewBrandPage() {
@@ -7,7 +8,7 @@ export default function NewBrandPage() {
       <div className="adm-content">
         <div className="adm-ph">
           <h2>Add brand</h2>
-          <a href="/admin/brands" className="btn-adm btn-adm-ghost">← Back</a>
+          <Link href="/admin/brands" className="btn-adm btn-adm-ghost">← Back</Link>
         </div>
         <BrandForm mode="new" />
       </div>

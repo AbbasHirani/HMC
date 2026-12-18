@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { sql } from '@/lib/db';
 import ProductForm from '../../ProductForm';
@@ -42,7 +43,7 @@ export default async function EditProductPage({ params }: Props) {
       <div className="adm-content">
         <div className="adm-ph">
           <h2>Edit: {product!.name as string}</h2>
-          <a href="/admin/products" className="btn-adm btn-adm-ghost">← Back</a>
+          <Link href="/admin/products" className="btn-adm btn-adm-ghost">← Back</Link>
         </div>
         <ProductForm
           mode="edit"

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import CategoryForm from '../CategoryForm';
 
 export default function NewCategoryPage() {
@@ -7,7 +8,7 @@ export default function NewCategoryPage() {
       <div className="adm-content">
         <div className="adm-ph">
           <h2>Add category</h2>
-          <a href="/admin/categories" className="btn-adm btn-adm-ghost">← Back</a>
+          <Link href="/admin/categories" className="btn-adm btn-adm-ghost">← Back</Link>
         </div>
         <CategoryForm mode="new" />
       </div>

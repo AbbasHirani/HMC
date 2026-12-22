@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { compressImageFile } from '@/lib/imageCompress';
+import { cdn } from '@/lib/img';
 import ReactCrop, { Crop, PixelCrop, centerCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 
@@ -324,21 +325,29 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
     if (!name.trim()) { setAiError('Fill in the product name first.'); return; }
     setAiBusy(true); setAiError('');
     try {
-      const imagesPayload = await Promise.all(images.map(async (img): Promise<SeoImagePayload> => {
+      const imagesPayload = await Promise.all(images.slice(0, 8).map(async (img): Promise<SeoImagePayload> => {
         if (img.type === 'existing') {
-          return { type: 'url', data: img.url };
-        } else {
-          const ni = img;
-          return new Promise<{ type: 'base64', mime: string, data: string }>((resolve) => {
-            const reader = new FileReader();
-            reader.onload = () => {
-              const res = reader.result as string;
-              resolve({ type: 'base64', mime: ni.file.type, data: res.split(',')[1] });
-            };
-            reader.onerror = () => resolve({ type: 'base64', mime: '', data: '' });
-            reader.readAsDataURL(ni.file);
-          });
+          return { type: 'url', data: cdn(img.url, 800) };
         }
+        // Downscale before sending to the AI endpoint so large camera/cropped
+        // files never exceed Next/Vercel body limits or slow down Gemini.
+        const sourceFile = img.compressed?.file ?? img.file;
+        const aiFile = await compressImageFile(sourceFile, {
+          maxWidth: 768,
+          maxHeight: 768,
+          quality: 0.72,
+          convertToWebp: true,
+        }).catch(() => sourceFile);
+
+        return new Promise<{ type: 'base64'; mime: string; data: string }>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const res = typeof reader.result === 'string' ? reader.result : '';
+            resolve({ type: 'base64', mime: aiFile.type || 'image/webp', data: res.split(',')[1] ?? '' });
+          };
+          reader.onerror = () => resolve({ type: 'base64', mime: '', data: '' });
+          reader.readAsDataURL(aiFile);
+        });
       }));
       const validImages = imagesPayload.filter(img => img.data);
 
@@ -358,16 +367,21 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
           images: validImages,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) { setAiError(data.error ?? 'AI generation failed.'); return; }
+      const raw = await res.text();
+      let data: { error?: string; title?: string; description?: string; keywords?: string; imageAlts?: unknown[] } = {};
+      try { data = JSON.parse(raw); } catch { /* non-JSON error body (e.g. 413/504) */ }
+      if (!res.ok) {
+        setAiError(data.error ?? `AI generation failed (HTTP ${res.status}).`);
+        return;
+      }
       setSeoTitle(data.title ?? '');
       setSeoDesc(data.description ?? '');
       setSeoKeywords(data.keywords ?? '');
       if (Array.isArray(data.imageAlts) && data.imageAlts.length) {
-        setImages(prev => prev.map((img, i) => ({ ...img, alt: data.imageAlts[i] ?? img.alt })));
+        setImages(prev => prev.map((img, i) => ({ ...img, alt: String(data.imageAlts?.[i] ?? img.alt) })));
       }
     } catch {
-      setAiError('Could not reach the AI service.');
+      setAiError('Network error — could not reach the server. Check if the dev server is running.');
     } finally {
       setAiBusy(false);
     }
@@ -388,11 +402,13 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
           specs: Object.fromEntries(specs.filter(s => s.key.trim()).map(s => [s.key.trim(), s.value.trim()])),
         }),
       });
-      const data = await res.json();
-      if (!res.ok) { setDescAiError(data.error ?? 'AI generation failed.'); return; }
+      const raw = await res.text();
+      let data: { error?: string; description?: string } = {};
+      try { data = JSON.parse(raw); } catch { /* non-JSON error body */ }
+      if (!res.ok) { setDescAiError(data.error ?? `AI generation failed (HTTP ${res.status}).`); return; }
       setDesc(data.description ?? '');
     } catch {
-      setDescAiError('Could not reach the AI service.');
+      setDescAiError('Network error — could not reach the server.');
     } finally {
       setDescAiBusy(false);
     }

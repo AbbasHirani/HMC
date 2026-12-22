@@ -139,14 +139,16 @@ export default function BrandForm({ mode, id, initial }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, description, products }),
       });
-      const data = await res.json();
-      if (!res.ok) { setAiError(data.error ?? 'AI generation failed.'); return; }
+      const raw = await res.text();
+      let data: { error?: string; title?: string; description?: string; keywords?: string; brandDescription?: string } = {};
+      try { data = JSON.parse(raw); } catch { /* non-JSON error body */ }
+      if (!res.ok) { setAiError(data.error ?? `AI generation failed (HTTP ${res.status}).`); return; }
       setSeoTitle(data.title ?? '');
       setSeoDescription(data.description ?? '');
       setSeoKeywords(data.keywords ?? '');
       if (data.brandDescription && !description.trim()) setDescription(data.brandDescription);
     } catch {
-      setAiError('Could not reach the AI service.');
+      setAiError('Network error — could not reach the server.');
     } finally {
       setAiBusy(false);
     }

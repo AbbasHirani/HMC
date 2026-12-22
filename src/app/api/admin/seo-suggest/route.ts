@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cdn } from '@/lib/img';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 // Same Gemini setup as /api/chat — swappable via env.
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
@@ -132,7 +134,7 @@ export async function POST(req: NextRequest) {
       } else if (img.type === 'url' && img.data) {
         if (!isAllowedImageUrl(img.data)) continue;
         try {
-          const r = await fetch(img.data, {
+          const r = await fetch(cdn(img.data, 800), {
             signal: AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS),
             redirect: 'error',
           });
@@ -183,9 +185,15 @@ export async function POST(req: NextRequest) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(geminiBody),
+      signal: AbortSignal.timeout(45_000),
     });
-  } catch {
-    return NextResponse.json({ error: 'Could not reach the AI service.' }, { status: 502 });
+  } catch (err) {
+    console.error('Gemini SEO suggest fetch failed:', err);
+    const isTimeout = err instanceof Error && err.name === 'TimeoutError';
+    return NextResponse.json(
+      { error: isTimeout ? 'AI request timed out. Try again or with fewer images.' : 'Could not reach the Gemini AI service from the server.' },
+      { status: 502 },
+    );
   }
 
   if (!upstream.ok) {

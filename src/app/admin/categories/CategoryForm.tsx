@@ -113,15 +113,17 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
           subs: subs.map(s => s.name),
         }),
       });
-      const data = await res.json();
-      if (!res.ok) { setAiError(data.error ?? 'AI generation failed.'); return; }
+      const raw = await res.text();
+      let data: { error?: string; title?: string; description?: string; keywords?: string; teaser?: string; footText?: string } = {};
+      try { data = JSON.parse(raw); } catch { /* non-JSON error body */ }
+      if (!res.ok) { setAiError(data.error ?? `AI generation failed (HTTP ${res.status}).`); return; }
       setSeoTitle(data.title ?? '');
       setSeoDescription(data.description ?? '');
       setSeoKeywords(data.keywords ?? '');
       if (data.teaser) setTeaser(data.teaser);
       if (data.footText) setFootText(data.footText);
     } catch {
-      setAiError('Could not reach the AI service.');
+      setAiError('Network error — could not reach the server.');
     } finally {
       setAiBusy(false);
     }

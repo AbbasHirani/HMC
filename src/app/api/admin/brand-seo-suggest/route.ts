@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
 const API_KEY = process.env.GEMINI_API_KEY;
@@ -113,9 +114,11 @@ export async function POST(req: NextRequest) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(geminiBody),
+      signal: AbortSignal.timeout(35_000),
     });
-  } catch {
-    return NextResponse.json({ error: 'Could not reach the AI service.' }, { status: 502 });
+  } catch (err) {
+    console.error('Gemini brand SEO suggest fetch failed:', err);
+    return NextResponse.json({ error: 'Could not reach the Gemini AI service.' }, { status: 502 });
   }
 
   if (!upstream.ok) {

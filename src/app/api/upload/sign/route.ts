@@ -4,9 +4,12 @@ import { hasValidAdminSession } from '@/lib/adminAuth';
 
 export const runtime = 'nodejs';
 
+// Preserve the unique tail suffix if a caller sends an extra-long publicId.
 function sanitizeSegment(v: string, fallback: string): string {
-  const cleaned = v.replace(/[^a-zA-Z0-9._-]/g, '').replace(/^\.+/, '').slice(0, 100);
-  return cleaned || fallback;
+  const cleaned = v.replace(/[^a-zA-Z0-9._-]/g, '').replace(/^\.+/, '');
+  if (!cleaned) return fallback;
+  if (cleaned.length <= 160) return cleaned;
+  return `${cleaned.slice(0, 100)}-${cleaned.slice(-55)}`;
 }
 
 function sanitizeFolder(v: string): string {

@@ -13,9 +13,12 @@ const ALLOWED_TYPES = new Set([
 const MAX_BYTES = 50 * 1024 * 1024; // 50 MB to allow videos
 
 // Keep folder / publicId to safe characters so they can't traverse or inject.
+// When trimming long IDs, keep the unique suffix at the tail instead of chopping it off.
 function sanitizeSegment(v: string, fallback: string): string {
-  const cleaned = v.replace(/[^a-zA-Z0-9._-]/g, '').replace(/^\.+/, '').slice(0, 100);
-  return cleaned || fallback;
+  const cleaned = v.replace(/[^a-zA-Z0-9._-]/g, '').replace(/^\.+/, '');
+  if (!cleaned) return fallback;
+  if (cleaned.length <= 160) return cleaned;
+  return `${cleaned.slice(0, 100)}-${cleaned.slice(-55)}`;
 }
 
 function sanitizeFolder(v: string): string {

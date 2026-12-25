@@ -111,6 +111,7 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
   // Cropper State
   const [cropQueue, setCropQueue] = useState<File[]>([]);
   const [cropImgSrc, setCropImgSrc] = useState('');
+  const [cropSaving, setCropSaving] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
   const [crop, setCrop] = useState<Crop>();
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
@@ -126,18 +127,32 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
   }, [cropQueue, cropImgSrc]);
 
   function onImageLoad(e: React.SyntheticEvent<HTMLImageElement>) {
-    const { naturalWidth: width, naturalHeight: height } = e.currentTarget;
+    const imgEl = e.currentTarget;
+    const { naturalWidth: width, naturalHeight: height } = imgEl;
     const initialCrop = centerCrop({ unit: '%', width: 90, height: 90, x: 5, y: 5 }, width, height);
     setCrop(initialCrop);
+    // Sync completedCrop to the newly loaded image's rendered dimensions so
+    // clicking "Crop & Save" without dragging never reuses the prior image's pixel box.
+    const rw = imgEl.width || width;
+    const rh = imgEl.height || height;
+    setCompletedCrop({
+      unit: 'px',
+      x: Math.round(rw * 0.05),
+      y: Math.round(rh * 0.05),
+      width: Math.round(rw * 0.9),
+      height: Math.round(rh * 0.9),
+    });
   }
 
   function handleCropSave() {
-    if (!completedCrop || !imgRef.current) return;
+    if (!completedCrop || !imgRef.current || cropSaving || cropQueue.length === 0) return;
+    const currentFile = cropQueue[0];
+    const currentBlobUrl = cropImgSrc;
     const canvas = document.createElement('canvas');
     const scaleX = imgRef.current.naturalWidth / imgRef.current.width;
     const scaleY = imgRef.current.naturalHeight / imgRef.current.height;
-    canvas.width = completedCrop.width * scaleX;
-    canvas.height = completedCrop.height * scaleY;
+    canvas.width = Math.max(1, Math.round(completedCrop.width * scaleX));
+    canvas.height = Math.max(1, Math.round(completedCrop.height * scaleY));
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.drawImage(
@@ -147,19 +162,24 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
       0, 0, canvas.width, canvas.height
     );
 
+    setCropSaving(true);
     canvas.toBlob(blob => {
+      setCropSaving(false);
       if (!blob) return;
-      const file = new File([blob], cropQueue[0].name.replace(/\.[^/.]+$/, "") + ".webp", { type: 'image/webp' });
+      const file = new File([blob], currentFile.name.replace(/\.[^/.]+$/, '') + '.webp', { type: 'image/webp' });
       processNewImageFile(file);
-      URL.revokeObjectURL(cropImgSrc);
+      URL.revokeObjectURL(currentBlobUrl);
       setCropImgSrc('');
+      setCompletedCrop(undefined);
       setCropQueue(prev => prev.slice(1));
     }, 'image/webp', 1.0);
   }
 
   function handleCropCancel() {
+    if (cropSaving) return;
     URL.revokeObjectURL(cropImgSrc);
     setCropImgSrc('');
+    setCompletedCrop(undefined);
     setCropQueue(prev => prev.slice(1));
   }
 
@@ -538,12 +558,16 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
       });
     }
 
-    for (const img of images) {
+    // Keep the slug prefix bounded so the unique index + timestamp + random
+    // suffix at the end is never truncated by upload segment length caps.
+    const slugPrefix = slugify(name || 'product').slice(0, 50).replace(/-+$/, '') || 'product';
+    for (let idx = 0; idx < images.length; idx++) {
+      const img = images[idx];
       const alt = img.alt?.trim() || undefined;
       if (img.type === 'existing') {
         finalImages.push({ url: img.url, publicId: img.publicId, alt });
       } else {
-        const publicId = slugify(name || 'product') + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        const publicId = `${slugPrefix}-${idx + 1}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const fileToUpload = img.compressed?.file ?? img.file;
         try {
           const result = await uploadWithProgress(fileToUpload, folder, publicId, (p) => {
@@ -565,7 +589,8 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
     }
 
     const finalVideos: VidEntry[] = [];
-    for (const vid of videos) {
+    for (let idx = 0; idx < videos.length; idx++) {
+      const vid = videos[idx];
       if (vid.stateType === 'existing') {
         finalVideos.push({ type: vid.type, url: vid.url, publicId: vid.publicId });
       } else if (vid.stateType === 'new_youtube') {
@@ -575,7 +600,7 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
       } else if (vid.stateType === 'new_url') {
         finalVideos.push({ type: vid.type, url: vid.url });
       } else if (vid.stateType === 'new_upload') {
-        const publicId = slugify(name || 'product') + '-vid-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        const publicId = `${slugPrefix}-vid-${idx + 1}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         try {
           const result = await uploadVideoDirect(vid.file, folder, publicId, (p) => {
             setVideos(prev => prev.map(it => it.id === vid.id ? { ...it, uploadProgress: p } : it));
@@ -820,7 +845,17 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
           <p>Click to select images (multiple allowed)</p>
           <p style={{ fontSize: 11, color: '#9ca3af' }}>Images will be uploaded on save.</p>
         </div>
-        <input ref={fileRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => e.target.files && handleFileSelect(e.target.files)} />
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          multiple
+          style={{ display: 'none' }}
+          onChange={e => {
+            if (e.target.files) handleFileSelect(e.target.files);
+            e.target.value = '';
+          }}
+        />
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
           <div className="adm-inline-row">
@@ -1164,8 +1199,10 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
               </ReactCrop>
             </div>
             <div className="adm-form-actions" style={{ justifyContent: 'flex-end' }}>
-              <button type="button" onClick={handleCropCancel} className="btn-adm btn-adm-ghost">Cancel</button>
-              <button type="button" onClick={handleCropSave} className="btn-adm btn-adm-orange">Crop &amp; Save</button>
+              <button type="button" onClick={handleCropCancel} disabled={cropSaving} className="btn-adm btn-adm-ghost">Cancel</button>
+              <button type="button" onClick={handleCropSave} disabled={cropSaving} className="btn-adm btn-adm-orange">
+                {cropSaving ? 'Cropping…' : 'Crop & Save'}
+              </button>
             </div>
           </div>
         </div>

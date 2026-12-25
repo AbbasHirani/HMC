@@ -52,7 +52,8 @@ export async function uploadToCloudinary(
         {
           folder,
           public_id: publicId,
-          overwrite: true,
+          overwrite: false,
+          unique_filename: true,
           resource_type: resourceType,
           transformation: resourceType === 'image' ? [{ quality: 'auto', fetch_format: 'auto' }] : undefined,
           // Never block the serverless function waiting for synchronous video

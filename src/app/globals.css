@@ -399,8 +399,22 @@ ul { list-style: none; }
 .prod-desc-md { font-size: 15.5px; line-height: 1.65; color: var(--slate); margin-top: 16px; }
 .prod-desc-md p { margin-bottom: 1em; }
 .prod-desc-md p:last-child { margin-bottom: 0; }
-.prod-desc-md ul, .prod-desc-md ol { padding-left: 1.5em; margin-bottom: 1em; }
+.prod-desc-md h1, .prod-desc-md h2 { font-family: var(--font-head); font-size: 19px; font-weight: 700; color: var(--navy); margin: 1.25em 0 .5em; line-height: 1.3; letter-spacing: -.015em; }
+.prod-desc-md h3, .prod-desc-md h4 { font-family: var(--font-head); font-size: 16.5px; font-weight: 700; color: var(--navy); margin: 1.1em 0 .45em; line-height: 1.35; }
+.prod-desc-md h1:first-child, .prod-desc-md h2:first-child, .prod-desc-md h3:first-child { margin-top: 0; }
+.prod-desc-md strong, .prod-desc-md b { font-weight: 700; color: var(--navy); }
+.prod-desc-md em, .prod-desc-md i { font-style: italic; }
+.prod-desc-md ul { list-style: disc; padding-left: 1.5em; margin-bottom: 1em; }
+.prod-desc-md ol { list-style: decimal; padding-left: 1.5em; margin-bottom: 1em; }
+.prod-desc-md ul ul, .prod-desc-md ol ol, .prod-desc-md ul ol, .prod-desc-md ol ul { margin-top: 6px; margin-bottom: 6px; }
 .prod-desc-md li { margin-bottom: 6px; }
+.prod-desc-md li > p { margin-bottom: 0.4em; }
+.prod-desc-md blockquote { margin: 1em 0; padding: 11px 16px; border-left: 3.5px solid var(--orange); background: var(--paper); border-radius: 0 8px 8px 0; color: var(--navy); }
+.prod-desc-md blockquote p { margin-bottom: 0; }
+.prod-desc-md a { color: var(--orange); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; transition: color .15s; }
+.prod-desc-md a:hover { color: var(--navy); }
+.prod-desc-md code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; background: var(--paper); padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line); color: var(--navy); }
+.prod-desc-md hr { border: none; border-top: 1px solid var(--line); margin: 1.4em 0; }
 .pd-why { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-top: 36px; }
 .pd-why-item { display: flex; align-items: flex-start; gap: 14px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px 18px; box-shadow: var(--shadow-sm); transition: transform .2s ease, box-shadow .2s ease; }
 .pd-why-item:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: var(--navy-500); }

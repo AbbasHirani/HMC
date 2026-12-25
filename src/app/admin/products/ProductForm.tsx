@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { compressImageFile } from '@/lib/imageCompress';
 import { cdn } from '@/lib/img';
+import RichTextEditor from '@/components/RichTextEditor';
 import ReactCrop, { Crop, PixelCrop, centerCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 
@@ -657,7 +658,11 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
               </button>
             </label>
             {descAiError && <span style={{ color: '#dc2626', fontSize: 12, marginTop: -4, marginBottom: 4 }}>{descAiError}</span>}
-            <textarea value={desc} onChange={e => setDesc(e.target.value)} placeholder="What the product does and its key use case…" rows={8} />
+            <RichTextEditor
+              value={desc}
+              onChange={setDesc}
+              placeholder="Describe the product — add headings, bold highlights, bullet points, or links…"
+            />
           </div>
         </div>
       </div>

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { Product } from '@/lib/data';
 import { WA, CONTACT } from '@/lib/data';
 import { cdn } from '@/lib/img';
+import { isSafeHref } from '@/lib/markdown';
 import ReactMarkdown from 'react-markdown';
 import ProductCard from '@/components/ProductCard';
 import RecentlyViewed from '@/components/RecentlyViewed';
@@ -265,7 +266,21 @@ export default function ProductClient({ product: p, related = [], popular = [] }
 
               <div className="pd-sec-title">About this product</div>
               <div className="prod-desc-md">
-                <ReactMarkdown>{p.desc}</ReactMarkdown>
+                <ReactMarkdown
+                  components={{
+                    a: ({ href, children }) => {
+                      if (!href || !isSafeHref(href)) return <>{children}</>;
+                      if (href.startsWith('/')) return <Link href={href}>{children}</Link>;
+                      return (
+                        <a href={href} target="_blank" rel="noopener noreferrer">
+                          {children}
+                        </a>
+                      );
+                    },
+                  }}
+                >
+                  {p.desc}
+                </ReactMarkdown>
               </div>
 
               {p.brand && (

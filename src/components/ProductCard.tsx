@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import type { Product } from '@/lib/data';
 import { cdn } from '@/lib/img';
+import { stripMarkdown } from '@/lib/markdown';
 import { IconArrow } from './Icons';
 
 // --- Shared Mobile Observer ---
@@ -330,8 +331,10 @@ export default function ProductCard({ p, dark, priority }: { p: Product; dark?: 
       <div className="prod-body">
         <h3>{p.name}</h3>
         <div className="pc-spec">
-          {(p.desc || p.spec || '').replace(/[*#_\[\]`]/g, '').substring(0, 80)}
-          {(p.desc || p.spec || '').length > 80 ? '...' : ''}
+          {(() => {
+            const summary = stripMarkdown(p.desc) || p.spec || '';
+            return summary.length > 80 ? summary.substring(0, 80) + '...' : summary;
+          })()}
         </div>
         <div className="pc-foot">
           {p.price ? (

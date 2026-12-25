@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import type { Product } from './data';
 import { CONTACT } from './data';
+import { stripMarkdown } from './markdown';
 
 const LOGO_MARK     = 'data:image/png;base64,' + fs.readFileSync(path.join(process.cwd(), 'public', 'logo-mark.png')).toString('base64');
 const LOGO_WORDMARK = 'data:image/png;base64,' + fs.readFileSync(path.join(process.cwd(), 'public', 'logo-wordmark.png')).toString('base64');
@@ -211,7 +212,7 @@ export function ProductPDF({ product: p }: { product: Product }) {
               {p.desc && (
                 <>
                   <Text style={s.secHead}>Description</Text>
-                  <Text style={s.descText}>{p.desc}</Text>
+                  <Text style={s.descText}>{stripMarkdown(p.desc)}</Text>
                   {specRows.length > 0 && <View style={s.infoRule} />}
                 </>
               )}

@@ -4,6 +4,7 @@
 // Console reports breakage here days later and only for pages it happens to
 // have crawled, which is a slow and partial feedback loop.
 import type { Product } from './data';
+import { stripMarkdown } from './markdown';
 
 const SELLER_NAME = 'Hirani Marketing Combines';
 
@@ -36,7 +37,7 @@ export function buildProductSchema(product: Product, site: string): Record<strin
     '@type': 'Product',
     '@id': url,
     name: product.name,
-    description: product.desc,
+    description: stripMarkdown(product.desc),
     url,
     image: product.images?.map(img => img.url) ?? [],
     brand: product.brandName ? { '@type': 'Brand', name: product.brandName } : undefined,

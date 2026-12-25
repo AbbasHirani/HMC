@@ -2,6 +2,7 @@
 // assistant. Do NOT import in 'use client' components.
 import { getProducts, getCategories } from './queries';
 import { sql } from './db';
+import { stripMarkdown } from './markdown';
 import type { Product, Category } from './data';
 
 interface UseCaseInfo {
@@ -107,7 +108,7 @@ function buildText(categories: Category[], products: Product[], uc: UseCaseInfo)
       if (specs) parts.push(`  Specs: ${specs}`);
       const tags = uc.byProduct.get(p._id);
       if (tags?.length) parts.push(`  Use cases: ${tags.join(', ')}`);
-      const desc = trim(p.desc, 220);
+      const desc = trim(stripMarkdown(p.desc), 220);
       if (desc) parts.push(`  About: ${desc}`);
       lines.push(parts.join('\n'));
     }

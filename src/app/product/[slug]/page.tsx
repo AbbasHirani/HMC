@@ -5,6 +5,7 @@ import Footer from '@/components/Footer';
 import ProductClient from './ProductClient';
 import { findProductBySlug, getAllProductSlugs, getProducts, getMostEnquiredProducts } from '@/lib/queries';
 import { jsonLd } from '@/lib/jsonLd';
+import { stripMarkdown } from '@/lib/markdown';
 import { buildProductSchema } from '@/lib/productSchema';
 
 export const revalidate = 60;
@@ -38,9 +39,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       : `${p.name.slice(0, MAX_TITLE - suffix.length).replace(/\s\S*$/, '')}${suffix}`;
 
   // Truncate at word boundary so the appended sentence doesn't look broken.
-  const descBase = p.desc && p.desc.length > 140
-    ? p.desc.slice(0, 140).replace(/\s+\S*$/, '') + '…'
-    : (p.desc ?? '');
+  const plainDesc = stripMarkdown(p.desc);
+  const descBase = plainDesc.length > 140
+    ? plainDesc.slice(0, 140).replace(/\s+\S*$/, '') + '…'
+    : plainDesc;
   const autoDesc = descBase
     ? `${descBase} Available at Hirani Marketing Combines, Parrys, Chennai.`
     : `Buy ${p.name} in Chennai at Hirani Marketing Combines. Genuine product, expert advice, workshop servicing available.`;

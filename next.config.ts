@@ -15,7 +15,8 @@ const csp = [
   `base-uri 'self'`,
   `object-src 'none'`,
   `frame-ancestors 'self'`,
-  `img-src 'self' data: blob: https://res.cloudinary.com https://img.youtube.com`,
+  // img-src allows HTTPS image links pasted by admins across products in addition to Cloudinary.
+  `img-src 'self' data: blob: https:`,
   // media-src allows Cloudinary, blob: (local admin previews), and pasted HTTPS video links
   // so <video src> is not blocked by CSP.
   `media-src 'self' blob: https:`,

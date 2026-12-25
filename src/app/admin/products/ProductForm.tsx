@@ -96,6 +96,8 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
     })) ?? []
   );
   const videoFileRef = useRef<HTMLInputElement>(null);
+  const [imageUrlInput, setImageUrlInput] = useState('');
+  const [imageUrlError, setImageUrlError] = useState('');
   const [ytInput, setYtInput] = useState('');
   const [videoUrlInput, setVideoUrlInput] = useState('');
   const [videoUrlError, setVideoUrlError] = useState('');
@@ -276,6 +278,18 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
         id: generateTmpId(), stateType: 'new_upload', type: 'cloudinary', file, previewUrl: URL.createObjectURL(file), uploadProgress: 0
       }]);
     }
+  }
+
+  function addImageUrl() {
+    const raw = imageUrlInput.trim();
+    if (!raw) return;
+    if (!/^https?:\/\//i.test(raw)) {
+      setImageUrlError('Enter a valid http(s) image link.');
+      return;
+    }
+    setImageUrlError('');
+    setImages(prev => [...prev, { id: generateTmpId(), type: 'existing', url: raw, publicId: '', alt: '' }]);
+    setImageUrlInput('');
   }
 
   function addYoutubeVideo() {
@@ -803,6 +817,20 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
         </div>
         <input ref={fileRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => e.target.files && handleFileSelect(e.target.files)} />
 
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
+          <div className="adm-inline-row">
+            <input
+              className="adm-input"
+              value={imageUrlInput}
+              onChange={e => { setImageUrlInput(e.target.value); if (imageUrlError) setImageUrlError(''); }}
+              onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addImageUrl())}
+              placeholder="Or paste image URL here (Cloudinary / HTTPS)…"
+            />
+            <button type="button" className="btn-adm btn-adm-ghost" onClick={addImageUrl}>Add Image Link</button>
+          </div>
+          {imageUrlError && <span style={{ color: '#dc2626', fontSize: 12 }}>{imageUrlError}</span>}
+        </div>
+
         {/* Compression controls */}
         <div className="adm-compress-bar">
           <label>
@@ -884,6 +912,11 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
                       placeholder={autoAlt(i)}
                     />
                     <div style={{ marginTop: 8, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                      {isExisting && !img.publicId && (
+                        <div style={{ fontSize: 11, color: '#4b5563', wordBreak: 'break-all' }}>
+                          Linked: {img.url}
+                        </div>
+                      )}
                       {!isExisting && (
                         <>
                           <div style={{ fontSize: 12, color: '#6b7280' }}>

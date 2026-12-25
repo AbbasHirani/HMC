@@ -6,6 +6,18 @@ import { check, reqStr, optStr, optNum, optArrayMax } from '@/lib/validate';
 
 type Params = { params: Promise<{ id: string }> };
 
+async function isAssetReferencedElsewhere(
+  excludeProductId: string,
+  column: 'images' | 'videos',
+  publicId: string
+): Promise<boolean> {
+  const rows =
+    column === 'images'
+      ? await sql`SELECT 1 FROM products WHERE id <> ${excludeProductId} AND STRPOS(images::text, ${publicId}) > 0 LIMIT 1`
+      : await sql`SELECT 1 FROM products WHERE id <> ${excludeProductId} AND STRPOS(videos::text, ${publicId}) > 0 LIMIT 1`;
+  return rows.length > 0;
+}
+
 export async function GET(_: NextRequest, { params }: Params) {
   const { id } = await params;
   const rows = await sql`SELECT * FROM products WHERE id = ${id}`;
@@ -84,11 +96,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
     }
   }
 
-  // Delete removed Cloudinary assets only after the DB update succeeds.
+  // Delete removed Cloudinary assets only after the DB update succeeds and only
+  // when no other product references the same shared URL / publicId.
   if (existing[0].images && Array.isArray(existing[0].images) && existing[0].images.length) {
     const newIds = new Set((body.images ?? []).map((i: { publicId: string }) => i.publicId));
     for (const img of existing[0].images as Array<{ publicId: string }>) {
-      if (img.publicId && !newIds.has(img.publicId)) await deleteFromCloudinary(img.publicId, 'image');
+      if (img.publicId && !newIds.has(img.publicId) && !(await isAssetReferencedElsewhere(id, 'images', img.publicId))) {
+        await deleteFromCloudinary(img.publicId, 'image');
+      }
     }
   }
   if (existing[0].videos && Array.isArray(existing[0].videos) && existing[0].videos.length) {
@@ -97,7 +112,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
       incomingVideos.filter(v => v.type === 'cloudinary').map(v => v.publicId)
     );
     for (const vid of existing[0].videos as Array<{ type: string; publicId?: string }>) {
-      if (vid.type === 'cloudinary' && vid.publicId && !newVideoIds.has(vid.publicId)) {
+      if (
+        vid.type === 'cloudinary' &&
+        vid.publicId &&
+        !newVideoIds.has(vid.publicId) &&
+        !(await isAssetReferencedElsewhere(id, 'videos', vid.publicId))
+      ) {
         await deleteFromCloudinary(vid.publicId, 'video');
       }
     }
@@ -144,14 +164,22 @@ export async function DELETE(_: NextRequest, { params }: Params) {
     await Promise.all(
       (rows[0].images as Array<{ publicId: string }>)
         .filter(img => img.publicId)
-        .map(img => deleteFromCloudinary(img.publicId, 'image'))
+        .map(async img => {
+          if (!(await isAssetReferencedElsewhere(id, 'images', img.publicId))) {
+            await deleteFromCloudinary(img.publicId, 'image');
+          }
+        })
     );
   }
   if (rows[0].videos && Array.isArray(rows[0].videos) && rows[0].videos.length) {
     await Promise.all(
       (rows[0].videos as Array<{ type: string; publicId?: string }>)
         .filter(v => v.type === 'cloudinary' && v.publicId)
-        .map(v => deleteFromCloudinary(v.publicId!, 'video'))
+        .map(async v => {
+          if (!(await isAssetReferencedElsewhere(id, 'videos', v.publicId!))) {
+            await deleteFromCloudinary(v.publicId!, 'video');
+          }
+        })
     );
   }
 

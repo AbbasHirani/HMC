@@ -19,6 +19,7 @@ export const getCategories: () => Promise<Category[]> = unstable_cache(
           cat: s.category_slug as string,
           name: s.name as string,
           blurb: (s.blurb as string) ?? '',
+          imageUrl: (s.image_url as string | null) ?? undefined,
           count: 0,
           seo: (s.seo as { title?: string; description?: string; keywords?: string } | null) ?? {},
         }));

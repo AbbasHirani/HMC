@@ -59,9 +59,13 @@ export interface FlatSubCategory {
   cat: string;
   name: string;
   blurb: string;
+  imageUrl?: string;
   count: number;
   seo: { title?: string; description?: string; keywords?: string };
 }
+
+/** Categories whose page shows a card per subcategory instead of every product. */
+export const CARD_VIEW_CATEGORIES = ['high-pressure-washers'];
 
 export interface Product {
   _id: string;

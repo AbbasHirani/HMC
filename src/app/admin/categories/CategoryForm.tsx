@@ -9,7 +9,7 @@ function slugify(s: string) {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-interface Sub { _id?: string; name: string; slug: string; order: number; isNew?: boolean; blurb?: string; seo?: { title?: string; description?: string; keywords?: string }; }
+interface Sub { _id?: string; name: string; slug: string; order: number; isNew?: boolean; blurb?: string; imageUrl?: string; imagePublicId?: string; imageFile?: File; previewUrl?: string; seo?: { title?: string; description?: string; keywords?: string }; }
 interface Props {
   mode: 'new' | 'edit';
   id?: string;
@@ -88,6 +88,17 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
       setDeletedSubIds(prev => [...prev, target._id!]);
     }
     setSubs(prev => prev.filter((_, i) => i !== idx));
+  }
+
+  // The photo is kept on the row at once and uploaded when the category is saved.
+  function setSubPhoto(idx: number, file: File | null) {
+    setSubs(prev => prev.map((s, i) => {
+      if (i !== idx) return s;
+      if (s.previewUrl) URL.revokeObjectURL(s.previewUrl);
+      return file
+        ? { ...s, imageFile: file, previewUrl: URL.createObjectURL(file) }
+        : { ...s, imageFile: undefined, previewUrl: undefined, imageUrl: '', imagePublicId: '' };
+    }));
   }
 
   function startEditSub(idx: number) {
@@ -224,7 +235,21 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
     // Sync remaining & new subcategories
     const synced = [...subs];
     for (const [i, sub] of subs.entries()) {
-      const subBody = { categoryId: catId, categorySlug: slug, slug: sub.slug, name: sub.name, order: sub.order, blurb: sub.blurb, seo: sub.seo };
+      let { imageUrl: subImageUrl = '', imagePublicId: subImagePublicId = '' } = sub;
+      if (sub.imageFile) {
+        const fd = new FormData();
+        fd.append('file', sub.imageFile);
+        fd.append('folder', 'subcategories');
+        fd.append('publicId', `${sub.slug}-${Date.now()}`);
+        const up = await fetch('/api/upload', { method: 'POST', body: fd });
+        const uploaded = await up.json().catch(() => ({}));
+        if (!up.ok || !uploaded.url) { failures.push(`"${sub.name}": photo upload failed`); continue; }
+        subImageUrl = uploaded.url;
+        subImagePublicId = uploaded.publicId;
+        // Don't upload it again if the save is retried.
+        synced[i] = { ...sub, imageUrl: subImageUrl, imagePublicId: subImagePublicId, imageFile: undefined };
+      }
+      const subBody = { categoryId: catId, categorySlug: slug, slug: sub.slug, name: sub.name, order: sub.order, blurb: sub.blurb, seo: sub.seo, imageUrl: subImageUrl, imagePublicId: subImagePublicId };
       const isNew = sub.isNew || !sub._id;
       const res = await fetch(isNew ? '/api/subcategories' : `/api/subcategories/${sub._id}`, {
         method: isNew ? 'POST' : 'PUT',
@@ -233,7 +258,7 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) failures.push(`"${sub.name}": ${data.error ?? `save failed (${res.status})`}`);
-      else if (isNew) synced[i] = { ...sub, _id: data._id, isNew: false };
+      else if (isNew) synced[i] = { ...synced[i], _id: data._id, isNew: false };
     }
     setSubs(synced);
 
@@ -383,6 +408,18 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
                       placeholder="Optional blurb/description for this subcategory..."
                       style={{ minHeight: 64, resize: 'vertical' }}
                     />
+                    <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', fontSize: 12 }}>
+                      {(sub.previewUrl || sub.imageUrl) && (
+                        <img src={sub.previewUrl || sub.imageUrl} alt="" style={{ width: 80, height: 60, objectFit: 'contain', borderRadius: 8, border: '1px solid #e5e7eb' }} />
+                      )}
+                      <label>
+                        Card photo (optional){' '}
+                        <input type="file" accept="image/*" onChange={e => { const file = e.target.files?.[0]; if (file) setSubPhoto(i, file); e.target.value = ''; }} />
+                      </label>
+                      {(sub.previewUrl || sub.imageUrl) && (
+                        <button className="btn-adm btn-adm-danger btn-adm-sm" type="button" onClick={() => setSubPhoto(i, null)}>Remove photo</button>
+                      )}
+                    </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <input
                         value={editSubSeoTitle}

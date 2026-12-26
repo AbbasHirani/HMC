@@ -19,6 +19,8 @@ export default async function EditCategoryPage({ params }: Props) {
       slug: s.slug as string,
       order: (s.sort_order as number) ?? 0,
       blurb: (s.blurb as string) ?? '',
+      imageUrl: (s.image_url as string | null) ?? '',
+      imagePublicId: (s.image_public_id as string | null) ?? '',
       seo: (s.seo as { title?: string; description?: string; keywords?: string } | null) ?? {},
     }));
   } catch { notFound(); }

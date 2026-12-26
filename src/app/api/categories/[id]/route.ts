@@ -98,10 +98,12 @@ export async function DELETE(_: NextRequest, { params }: Params) {
     SET category_slug = NULL, category_name = NULL, subcategory_slug = NULL, subcategory_name = NULL
     WHERE category_id = ${id}
   `;
+  const subImages = await sql`SELECT image_public_id FROM subcategories WHERE category_id = ${id} AND image_public_id IS NOT NULL`;
   // subcategories cascade-delete via FK
   await sql`DELETE FROM categories WHERE id = ${id}`;
 
   if (rows[0].image_public_id) await deleteFromCloudinary(rows[0].image_public_id as string);
+  for (const s of subImages) await deleteFromCloudinary(s.image_public_id as string);
 
   revalidateTag('categories', 'max');
   revalidateTag('products', 'max');

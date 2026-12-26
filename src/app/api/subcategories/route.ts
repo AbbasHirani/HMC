@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { check, reqStr, optStr } from '@/lib/validate';
+import { check, reqStr, optStr, optHttpUrl } from '@/lib/validate';
 
 export async function GET(req: NextRequest) {
   const catSlug = req.nextUrl.searchParams.get('categorySlug');
@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
     reqStr(body.slug, 'slug', 200);
     reqStr(body.name, 'name', 200);
     optStr(body.blurb, 'blurb', 2000);
+    optHttpUrl(body.imageUrl, 'imageUrl');
   });
   if (err) return NextResponse.json({ error: err }, { status: 400 });
 
@@ -28,12 +29,13 @@ export async function POST(req: NextRequest) {
     categorySlug = catRows[0]?.slug as string;
   }
   const rows = await sql`
-    INSERT INTO subcategories (category_id, category_slug, slug, name, blurb, sort_order, seo)
+    INSERT INTO subcategories (category_id, category_slug, slug, name, blurb, sort_order, seo, image_url, image_public_id)
     VALUES (
       ${body.categoryId}, ${categorySlug ?? ''},
       ${body.slug}, ${body.name}, ${body.blurb ?? ''},
       ${body.order ?? 999},
-      ${body.seo ?? '{}'}
+      ${body.seo ?? '{}'},
+      ${body.imageUrl || null}, ${body.imagePublicId || null}
     )
     RETURNING *
   `;

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { recordRedirects } from '@/lib/redirects';
-import { check, reqStr, optStr } from '@/lib/validate';
+import { deleteFromCloudinary } from '@/lib/cloudinary';
+import { check, reqStr, optStr, optHttpUrl } from '@/lib/validate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -14,14 +15,21 @@ export async function PUT(req: NextRequest, { params }: Params) {
     reqStr(body.slug, 'slug', 200);
     reqStr(body.name, 'name', 200);
     optStr(body.blurb, 'blurb', 2000);
+    optHttpUrl(body.imageUrl, 'imageUrl');
   });
   if (err) return NextResponse.json({ error: err }, { status: 400 });
 
-  const existing = await sql`SELECT slug, name, category_slug FROM subcategories WHERE id = ${id}`;
+  const existing = await sql`SELECT slug, name, category_slug, image_url, image_public_id FROM subcategories WHERE id = ${id}`;
   if (!existing[0]) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const prevSlug = existing[0].slug as string;
   const prevName = existing[0].name as string;
   const catSlug = (body.categorySlug as string | undefined) || (existing[0].category_slug as string | null);
+
+  // A request that doesn't mention the photo leaves it as it is.
+  const prevImageId = (existing[0].image_public_id as string | null) ?? null;
+  const imageSent = body.imageUrl !== undefined;
+  const imageUrl = imageSent ? body.imageUrl || null : existing[0].image_url;
+  const imagePublicId = imageSent ? body.imagePublicId || null : prevImageId;
 
   try {
     await sql`
@@ -31,6 +39,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
         blurb = ${body.blurb ?? ''},
         sort_order = ${body.order ?? 999},
         seo = ${body.seo ?? '{}'},
+        image_url = ${imageUrl},
+        image_public_id = ${imagePublicId},
         updated_at = NOW()
       WHERE id = ${id}
     `;
@@ -40,6 +50,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     }
     throw e;
   }
+
+  // Delete the replaced photo only after the DB update succeeds.
+  if (prevImageId && prevImageId !== imagePublicId) await deleteFromCloudinary(prevImageId);
 
   if (prevSlug !== body.slug || prevName !== body.name) {
     await sql`
@@ -69,7 +82,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
 export async function DELETE(_: NextRequest, { params }: Params) {
   const { id } = await params;
-  const existing = await sql`SELECT slug, category_slug FROM subcategories WHERE id = ${id}`;
+  const existing = await sql`SELECT slug, category_slug, image_public_id FROM subcategories WHERE id = ${id}`;
   if (!existing[0]) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   await sql`
@@ -78,6 +91,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
     WHERE subcategory_id = ${id}
   `;
   await sql`DELETE FROM subcategories WHERE id = ${id}`;
+  if (existing[0].image_public_id) await deleteFromCloudinary(existing[0].image_public_id as string);
 
   revalidateTag('categories', 'max');
   revalidateTag('products', 'max');

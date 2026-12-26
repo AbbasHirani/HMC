@@ -66,6 +66,8 @@ export async function POST(req: NextRequest) {
   await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS videos JSONB DEFAULT '[]'::jsonb`;
   await sql`ALTER TABLE categories ADD COLUMN IF NOT EXISTS seo JSONB DEFAULT '{}'::jsonb`;
   await sql`ALTER TABLE subcategories ADD COLUMN IF NOT EXISTS seo JSONB DEFAULT '{}'::jsonb`;
+  await sql`ALTER TABLE subcategories ADD COLUMN IF NOT EXISTS image_url TEXT`;
+  await sql`ALTER TABLE subcategories ADD COLUMN IF NOT EXISTS image_public_id TEXT`;
   await sql`
     CREATE TABLE IF NOT EXISTS brands (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

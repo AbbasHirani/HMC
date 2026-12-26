@@ -4,8 +4,9 @@ import { createPortal } from 'react-dom';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
+import SubCategoryCard from '@/components/SubCategoryCard';
 import { IconSearch } from '@/components/Icons';
-import { WA } from '@/lib/data';
+import { CARD_VIEW_CATEGORIES, WA } from '@/lib/data';
 import type { Brand, Category, FlatSubCategory, Product } from '@/lib/data';
 import { BRANDS } from '@/lib/data';
 import { jsonLd } from '@/lib/jsonLd';
@@ -116,6 +117,14 @@ export default function CatalogueClient({ categories, products: allProducts, bra
   const catProdCount = (slug: string) => allProducts.filter(p => p.cat === slug).length;
   const subProdCount = (catSlug: string, subSlug: string) => allProducts.filter(p => p.cat === catSlug && p.sub === subSlug).length;
 
+  // Card-view categories show one card per group; picking a group, searching or
+  // filtering goes back to a product list. Empty groups are left out.
+  const cardView = !!cat && CARD_VIEW_CATEGORIES.includes(cat);
+  const shownSubs = cardView ? subs.filter(s => s.slug === sub || subProdCount(cat!, s.slug) > 0) : subs;
+  const showCards = cardView && !sub && !q.trim() && !brand && !uc && shownSubs.length > 0;
+  // Products that belong to no group would otherwise be unreachable here.
+  const listed = showCards ? products.filter(p => !subs.some(s => s.slug === p.sub)) : products;
+
   const title = subObj ? subObj.name : (catObj ? catObj.name : 'All products');
   const subtitle = subObj?.blurb
     || (catObj ? catObj.teaser : 'Browse the full Hirani Marketing Combines catalogue — pumps, water systems, fountains, pressure washers, hydraulics and spares.');
@@ -184,7 +193,7 @@ export default function CatalogueClient({ categories, products: allProducts, bra
                   <button className={`filter-link${!sub ? ' on' : ''}`} onClick={() => setSub(null)}>
                     All {catName(cat)} <span>{catProdCount(cat)}</span>
                   </button>
-                  {subs.map(s => (
+                  {shownSubs.map(s => (
                     <button
                       key={s.slug}
                       className={`filter-link${sub === s.slug ? ' on' : ''}`}
@@ -264,10 +273,10 @@ export default function CatalogueClient({ categories, products: allProducts, bra
                 {/* Mobile categories removed */}
               </div>
 
-              {cat && subs.length > 0 && (
+              {cat && shownSubs.length > 0 && !showCards && (
                 <div className="chips-row desktop-only">
                   <button className={`fchip${!sub ? ' on' : ''}`} onClick={() => setSub(null)}>All {catName(cat)}</button>
-                  {subs.map(s => (
+                  {shownSubs.map(s => (
                     <button key={s.slug} className={`fchip${sub === s.slug ? ' on' : ''}`} onClick={() => setSub(s.slug)}>
                       {s.name}
                     </button>
@@ -275,11 +284,26 @@ export default function CatalogueClient({ categories, products: allProducts, bra
                 </div>
               )}
 
-              {products.length > 0 ? (
-                <div className="prod-grid">
-                  {products.map(p => <ProductCard key={p.slug} p={p} />)}
+              {showCards && (
+                <div className="cat6-grid" style={{ marginBottom: listed.length > 0 ? 24 : 0 }}>
+                  {shownSubs.map(s => (
+                    <SubCategoryCard
+                      key={s.slug}
+                      href={`/catalogue/${cat}/${s.slug}`}
+                      name={s.name}
+                      // Until a card photo is uploaded, borrow one from a product in the group.
+                      imageUrl={s.imageUrl || allProducts.find(p => p.cat === cat && p.sub === s.slug && p.images.length > 0)?.images[0].url}
+                      count={subProdCount(cat!, s.slug)}
+                    />
+                  ))}
                 </div>
-              ) : (
+              )}
+
+              {listed.length > 0 ? (
+                <div className="prod-grid">
+                  {listed.map(p => <ProductCard key={p.slug} p={p} />)}
+                </div>
+              ) : !showCards && (
                 <div className="empty">No products match — try another search or category.</div>
               )}
             </div>
@@ -327,7 +351,7 @@ export default function CatalogueClient({ categories, products: allProducts, bra
                 <div style={{ borderBottom: '1px solid #e8eaf0', paddingBottom: 16, marginBottom: 16 }}>
                   <div style={{ fontSize: 11, letterSpacing: '.1em', textTransform: 'uppercase', color: '#94a3b8', marginBottom: 10, fontFamily: 'var(--font-head)', fontWeight: 800 }}>{catName(cat)} Types</div>
                   <button className={`filter-link${!sub ? ' on' : ''}`} onClick={() => setSub(null)}>All {catName(cat)} <span>{catProdCount(cat)}</span></button>
-                  {subs.map(s => (
+                  {shownSubs.map(s => (
                     <button key={s.slug} className={`filter-link${sub === s.slug ? ' on' : ''}`} onClick={() => setSub(s.slug)}>
                       {s.name} <span>{subProdCount(cat, s.slug)}</span>
                     </button>

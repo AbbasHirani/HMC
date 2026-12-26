@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS subcategories (
   UNIQUE (category_id, slug)
 );
 ALTER TABLE subcategories ADD COLUMN IF NOT EXISTS seo JSONB DEFAULT '{}'::jsonb;
+ALTER TABLE subcategories ADD COLUMN IF NOT EXISTS image_url TEXT;
+ALTER TABLE subcategories ADD COLUMN IF NOT EXISTS image_public_id TEXT;
 CREATE INDEX IF NOT EXISTS idx_subcategories_category_slug ON subcategories(category_slug);
 
 CREATE TABLE IF NOT EXISTS brands (

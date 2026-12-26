@@ -54,6 +54,11 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // The product sheet reads its fonts from disk at runtime, so they have to be
+  // shipped with that function.
+  outputFileTracingIncludes: {
+    '/api/products/*/pdf': ['./public/fonts/*'],
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

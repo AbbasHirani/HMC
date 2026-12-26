@@ -1,247 +1,325 @@
-import { Document, Page, Text, View, Image, StyleSheet } from '@react-pdf/renderer';
+import { Document, Page, Text, View, Image, Link, StyleSheet, Font } from '@react-pdf/renderer';
 import path from 'path';
 import fs from 'fs';
 import type { Product } from './data';
-import { CONTACT } from './data';
-import { stripMarkdown } from './markdown';
+import { CONTACT, WA } from './data';
+import { pdfImage } from './img';
+import { parseDescription, type DescBlock } from './pdfText';
 
 const LOGO_MARK     = 'data:image/png;base64,' + fs.readFileSync(path.join(process.cwd(), 'public', 'logo-mark.png')).toString('base64');
 const LOGO_WORDMARK = 'data:image/png;base64,' + fs.readFileSync(path.join(process.cwd(), 'public', 'logo-wordmark.png')).toString('base64');
 
-const INK   = '#0f172a';
-const BODY  = '#334155';
-const MUTED = '#94a3b8';
-const RULE  = '#e2e8f0';
-const ORANGE = '#ea580c';
-const BG    = '#f8fafc';
+// The same two typefaces as the website. Manrope has no italic, so italic text
+// reuses the upright file instead of failing to resolve.
+const font = (file: string) => path.join(process.cwd(), 'public', 'fonts', file);
+Font.register({
+  family: 'Manrope',
+  fonts: [
+    { src: font('Manrope-400.ttf'), fontWeight: 400 },
+    { src: font('Manrope-400.ttf'), fontWeight: 400, fontStyle: 'italic' },
+    { src: font('Manrope-600.ttf'), fontWeight: 600 },
+    { src: font('Manrope-700.ttf'), fontWeight: 700 },
+    { src: font('Manrope-700.ttf'), fontWeight: 700, fontStyle: 'italic' },
+  ],
+});
+Font.register({
+  family: 'Sora',
+  fonts: [
+    { src: font('Sora-600.ttf'), fontWeight: 600 },
+    { src: font('Sora-700.ttf'), fontWeight: 700 },
+  ],
+});
+// By default react-pdf splits words across lines ("instal-lations").
+Font.registerHyphenationCallback(word => [word]);
+
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://hiranimarketingcombines.in').replace(/\/$/, '');
+
+// Mirrors the colour tokens in globals.css.
+const NAVY   = '#1e1d5c';
+const ORANGE = '#fa5a22';
+const INK    = '#1b1b29';
+const SLATE  = '#5a5a6b';
+const MUTED  = '#8a8a99';
+const LINE   = '#e9e8ee';
+const PAPER  = '#f6f5f8';
+const WHITE  = '#ffffff';
+const GREEN  = '#1faa53';
+
+const head = { fontFamily: 'Sora', fontWeight: 700 } as const;
 
 const s = StyleSheet.create({
-  page: { fontFamily: 'Helvetica', backgroundColor: '#fff', paddingBottom: 52 },
+  // The vertical padding applies to every page, so content that flows onto a
+  // second page never touches the edge or runs under the footer.
+  page: { fontFamily: 'Manrope', color: SLATE, backgroundColor: WHITE, paddingTop: 46, paddingBottom: 58, paddingHorizontal: 40 },
 
-  /* ── HEADER ── */
+  accent:       { position: 'absolute', top: 0, left: 0, right: 0, height: 6, flexDirection: 'row' },
+  accentNavy:   { flex: 1, backgroundColor: NAVY },
+  accentOrange: { width: 150, backgroundColor: ORANGE },
+
+  /* ── HEADER (first page) ── */
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 40,
-    paddingTop: 20,
-    paddingBottom: 20,
-    borderBottomWidth: 3,
-    borderBottomColor: ORANGE,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    marginTop: -20, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: LINE,
   },
+  logoRow:       { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  logoMark:      { width: 40, height: 39 },
+  logoWordmark:  { width: 123, height: 28 },
+  tagline:       { fontSize: 7.5, color: MUTED, marginTop: 6 },
+  headerContact: { alignItems: 'flex-end' },
+  headerPhone:   { ...head, fontSize: 13, color: NAVY, textDecoration: 'none' },
+  headerLine:    { fontSize: 8, color: SLATE, marginTop: 3, textDecoration: 'none' },
 
-  // Logo side
-  logoSide: { flexDirection: 'column' },
-  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  logoMark:     { width: 40, height: 40 },
-  logoWordmark: { width: 142, height: 25, objectFit: 'contain' },
-  tagline: { fontSize: 7.5, color: MUTED, marginTop: 7, letterSpacing: 0.2 },
+  /* ── RUNNING HEADER (later pages) ── */
+  running:     { position: 'absolute', top: 20, left: 40, right: 40 },
+  runningText: { fontSize: 7.5, fontWeight: 600, color: MUTED },
 
-  // Contact side — vertical rows with a divider
-  contactSide: {
-    flexDirection: 'column',
-    gap: 4.5,
-    paddingLeft: 26,
-    borderLeftWidth: 1,
-    borderLeftColor: RULE,
-  },
-  contactRow:  { flexDirection: 'row', alignItems: 'flex-start' },
-  cLabel: {
-    fontSize: 6.5,
-    fontFamily: 'Helvetica-Bold',
-    color: ORANGE,
-    letterSpacing: 0.7,
-    textTransform: 'uppercase',
-    width: 46,
-    marginTop: 0.5,
-  },
-  cValue: { fontSize: 8.5, color: BODY, fontFamily: 'Helvetica-Bold', maxWidth: 200, lineHeight: 1.35 },
+  /* ── TITLE + HERO ── */
+  eyebrow:     { fontSize: 7.5, fontWeight: 700, color: ORANGE, letterSpacing: 1.3, marginTop: 18 },
+  productName: { ...head, fontSize: 21, color: NAVY, lineHeight: 1.25, marginTop: 5 },
+  hero:        { flexDirection: 'row', gap: 16, marginTop: 14 },
+  heroImgBox:  { width: 280, height: 280, padding: 10, borderWidth: 1, borderColor: LINE, borderRadius: 10 },
+  heroInfo:    { flex: 1, gap: 8 },
+  image:       { width: '100%', height: '100%', objectFit: 'contain' },
+  noImgTxt:    { fontSize: 9, color: MUTED, textAlign: 'center', marginTop: 125 },
 
-  /* ── BODY ── */
-  body: { paddingHorizontal: 40, paddingTop: 26 },
+  priceBox:   { flex: 1, padding: 16, backgroundColor: NAVY, borderRadius: 10, justifyContent: 'center' },
+  priceLabel: { fontSize: 7, fontWeight: 700, color: ORANGE, letterSpacing: 1.3 },
+  priceValue: { ...head, fontSize: 20, color: WHITE, marginTop: 5 },
+  priceNote:  { fontSize: 8.5, color: '#c9c8e0', lineHeight: 1.55, marginTop: 8 },
+  brandName:  { ...head, fontSize: 10, color: WHITE, marginTop: 3 },
+  brandBlock: { marginTop: 14, paddingTop: 11, borderTopWidth: 1, borderTopColor: '#3b3a7a' },
 
-  productName: { fontSize: 26, fontFamily: 'Helvetica-Bold', color: INK, lineHeight: 1.12, letterSpacing: -0.3 },
+  button:        { paddingVertical: 10, borderRadius: 7, textDecoration: 'none' },
+  buttonText:    { fontSize: 9, fontWeight: 700, color: WHITE, textAlign: 'center' },
+  buttonOutline: { paddingVertical: 9, borderRadius: 7, borderWidth: 1, borderColor: LINE, textDecoration: 'none' },
+  outlineText:   { fontSize: 9, fontWeight: 700, color: NAVY, textAlign: 'center' },
 
-  metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 9, flexWrap: 'wrap' },
-  metaChip: { flexDirection: 'row', alignItems: 'center', gap: 5, marginRight: 14 },
-  metaLabel: { fontSize: 7.5, fontFamily: 'Helvetica-Bold', color: MUTED, letterSpacing: 1.1, textTransform: 'uppercase' },
-  metaValue: { fontSize: 9, color: BODY, fontFamily: 'Helvetica-Bold' },
-  metaPipe:  { width: 1, height: 10, backgroundColor: RULE, marginRight: 14 },
+  /* ── SECTIONS ── */
+  section: { marginTop: 22 },
+  secRow:  { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
+  secBar:  { width: 3, height: 13, backgroundColor: ORANGE, borderRadius: 2, marginRight: 8 },
+  secHead: { ...head, fontSize: 11, color: NAVY },
 
-  priceRow: {
-    flexDirection: 'row', alignItems: 'flex-end', gap: 20,
-    marginTop: 18, paddingBottom: 18,
-    borderBottomWidth: 1, borderBottomColor: RULE,
-  },
-  priceLabel: { fontSize: 7.5, fontFamily: 'Helvetica-Bold', color: ORANGE, letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 3 },
-  priceValue: { fontSize: 30, fontFamily: 'Helvetica-Bold', color: INK, letterSpacing: -0.8 },
-  priceNote:  { fontSize: 8.5, color: MUTED, lineHeight: 1.65, maxWidth: 240, paddingBottom: 3 },
+  para:     { fontSize: 9.5, lineHeight: 1.65, marginBottom: 7 },
+  subHead:  { ...head, fontWeight: 600, fontSize: 10, color: NAVY, marginTop: 5, marginBottom: 6 },
+  listItem: { flexDirection: 'row', marginBottom: 4 },
+  marker:   { width: 15, fontSize: 9.5, fontWeight: 700, color: ORANGE, lineHeight: 1.65 },
+  listText: { flex: 1, fontSize: 9.5, lineHeight: 1.65 },
+  bold:     { fontWeight: 700, color: INK },
+  italic:   { fontStyle: 'italic' },
 
-  cols:     { flexDirection: 'row', gap: 26, marginTop: 20 },
-  colLeft:  { flex: 1.1 },
-  colRight: { flex: 1 },
+  // Each row draws its own sides so the table stays boxed when it breaks over a page.
+  specRow:   { flexDirection: 'row', borderColor: LINE, borderLeftWidth: 1, borderRightWidth: 1, borderBottomWidth: 1 },
+  specFirst: { borderTopWidth: 1, borderTopLeftRadius: 7, borderTopRightRadius: 7 },
+  specLast:  { borderBottomLeftRadius: 7, borderBottomRightRadius: 7 },
+  specKey:   { width: '34%', backgroundColor: PAPER, paddingVertical: 7, paddingHorizontal: 11, fontSize: 8.5, lineHeight: 1.4, fontWeight: 700, color: NAVY },
+  specVal:   { flex: 1, paddingVertical: 7, paddingHorizontal: 11, fontSize: 8.5, lineHeight: 1.4, color: INK },
 
-  mainImg: { width: '100%', height: 210, objectFit: 'contain', backgroundColor: BG, borderWidth: 1, borderColor: RULE, borderRadius: 4 },
-  thumbRow: { flexDirection: 'row', gap: 6, marginTop: 6 },
-  thumbImg: { flex: 1, height: 78, objectFit: 'contain', backgroundColor: BG, borderWidth: 1, borderColor: RULE, borderRadius: 3 },
-  noImg:    { width: '100%', height: 210, backgroundColor: BG, borderWidth: 1, borderColor: RULE, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
-  noImgTxt: { fontSize: 9, color: MUTED },
+  galleryRow: { flexDirection: 'row', gap: 10, marginBottom: 10 },
+  galleryBox: { width: 165, height: 165, padding: 6, borderWidth: 1, borderColor: LINE, borderRadius: 8 },
 
-  secHead: { fontSize: 7.5, fontFamily: 'Helvetica-Bold', color: MUTED, letterSpacing: 1.4, textTransform: 'uppercase', marginBottom: 10 },
-  descText: { fontSize: 9.5, color: BODY, lineHeight: 1.72 },
-  infoRule: { height: 1, backgroundColor: RULE, marginVertical: 14 },
-
-  specWrap: { borderTopWidth: 1.5, borderTopColor: INK },
-  specRow:  { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: RULE },
-  specAlt:  { backgroundColor: BG },
-  specLast: { borderBottomWidth: 0 },
-  specKey:  { width: '44%', padding: '7 10', fontSize: 8.5, fontFamily: 'Helvetica-Bold', color: INK, borderRightWidth: 1, borderRightColor: RULE },
-  specVal:  { flex: 1, padding: '7 10', fontSize: 8.5, color: BODY },
+  /* ── CLOSING CONTACT BAND ── */
+  cta:        { marginTop: 14, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: PAPER, borderRadius: 10, borderLeftWidth: 4, borderLeftColor: ORANGE },
+  ctaTitle:   { ...head, fontSize: 12.5, color: NAVY },
+  ctaRow:     { flexDirection: 'row', marginTop: 8, gap: 22 },
+  ctaLabel:   { fontSize: 6.5, fontWeight: 700, color: ORANGE, letterSpacing: 1.1, marginBottom: 3 },
+  ctaValue:   { fontSize: 9, fontWeight: 700, color: NAVY, textDecoration: 'none' },
+  ctaAddress: { fontSize: 8, marginTop: 8 },
 
   /* ── FOOTER ── */
   footer: {
-    position: 'absolute', bottom: 0, left: 0, right: 0,
-    borderTopWidth: 1, borderTopColor: RULE,
-    paddingHorizontal: 40, paddingVertical: 11,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: '#fff',
+    position: 'absolute', bottom: 20, left: 40, right: 40,
+    borderTopWidth: 1, borderTopColor: LINE, paddingTop: 9,
+    flexDirection: 'row', justifyContent: 'space-between',
   },
-  footLeft:  { fontSize: 7.5, color: MUTED },
-  footRight: { fontSize: 7.5, color: MUTED },
+  footText: { fontSize: 7.5, color: MUTED },
 });
 
-export function ProductPDF({ product: p }: { product: Product }) {
-  const mainImg = p.images?.[0]?.url ?? null;
-  const thumbs  = (p.images ?? []).slice(1, 4);
+function DescriptionBlock({ block }: { block: DescBlock }) {
+  const runs = block.runs.map((r, i) => (
+    <Text key={i} style={[r.bold ? s.bold : {}, r.italic ? s.italic : {}]}>{r.text}</Text>
+  ));
+  if (block.type === 'heading') return <Text style={s.subHead} minPresenceAhead={40}>{runs}</Text>;
+  if (block.type === 'item') {
+    return (
+      <View style={s.listItem} wrap={false}>
+        <Text style={s.marker}>{block.marker}</Text>
+        <Text style={s.listText}>{runs}</Text>
+      </View>
+    );
+  }
+  // A line ending in ":" introduces a list, so keep it off the foot of a page.
+  const isLeadIn = block.runs.map(r => r.text).join('').trimEnd().endsWith(':');
+  return <Text style={s.para} minPresenceAhead={isLeadIn ? 40 : 0}>{runs}</Text>;
+}
 
+/** Keeps a section heading on the same page as the first thing under it. */
+function Section({ title, first, children }: { title: string; first: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <View style={s.section}>
+      <View wrap={false}>
+        <View style={s.secRow}>
+          <View style={s.secBar} />
+          <Text style={s.secHead}>{title}</Text>
+        </View>
+        {first}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+export function ProductPDF({ product: p }: { product: Product }) {
+  const [mainImg, ...moreImgs] = (p.images ?? []).map(img => pdfImage(img.url));
+  const brand = p.brand ? p.brandName ?? p.brand : '';
+  const description = parseDescription(p.desc);
+
+  const ownSpecs = Object.entries(p.specs ?? {}).filter(([, v]) => v);
+  const ownKeys = new Set(ownSpecs.map(([k]) => k.trim().toLowerCase()));
   const specRows = [
-    ['Category',     p.catName || p.cat],
-    ['Product type', p.subName],
-    ...(p.brand ? [['Brand', p.brandName ?? p.brand ?? '']] : []),
-    ...Object.entries(p.specs ?? {}),
-  ].filter(([, v]) => v) as [string, string][];
+    ...[
+      ['Category',     p.catName || p.cat],
+      ['Product type', p.subName],
+      ['Brand',        brand],
+    ].filter(([k, v]) => v && !ownKeys.has(k.toLowerCase())),
+    ...ownSpecs,
+  ] as [string, string][];
+  const specRow = ([k, v]: [string, string], i: number) => (
+    <View
+      key={k}
+      style={[s.specRow, i === 0 ? s.specFirst : {}, i === specRows.length - 1 ? s.specLast : {}]}
+      wrap={false}
+    >
+      <Text style={s.specKey}>{k}</Text>
+      <Text style={s.specVal}>{v}</Text>
+    </View>
+  );
+
+  const productUrl = `${SITE}/product/${p.slug}`;
+  const whatsappUrl = WA + encodeURIComponent(p.name);
+  const siteLabel = SITE.replace(/^https?:\/\//, '');
+
+  const galleryRows: string[][] = [];
+  for (let i = 0; i < moreImgs.length; i += 3) galleryRows.push(moreImgs.slice(i, i + 3));
+  const galleryRow = (row: string[], i: number) => (
+    <View key={i} style={s.galleryRow} wrap={false}>
+      {row.map((url, j) => (
+        <View key={j} style={s.galleryBox}><Image src={url} style={s.image} /></View>
+      ))}
+    </View>
+  );
 
   return (
     <Document title={`${p.name} — Hirani Marketing Combines`} author="Hirani Marketing Combines">
       <Page size="A4" style={s.page}>
 
+        <View style={s.accent} fixed>
+          <View style={s.accentNavy} />
+          <View style={s.accentOrange} />
+        </View>
+        <View style={s.running} fixed>
+          <Text style={s.runningText} render={({ pageNumber }) => (pageNumber > 1 ? p.name : '')} />
+        </View>
+
         {/* ── HEADER ── */}
         <View style={s.header}>
-
-          {/* Logo + tagline */}
-          <View style={s.logoSide}>
+          <View>
             <View style={s.logoRow}>
               <Image src={LOGO_MARK} style={s.logoMark} />
               <Image src={LOGO_WORDMARK} style={s.logoWordmark} />
             </View>
-            <Text style={s.tagline}>Pumps · Water Systems · Industrial Equipment · Est. 2008</Text>
+            <Text style={s.tagline}>Pumps · Water Systems · Industrial Equipment · Est. {CONTACT.since}</Text>
           </View>
 
-          {/* Contact info — one label per line, no wrapping */}
-          <View style={s.contactSide}>
-            <View style={s.contactRow}>
-              <Text style={s.cLabel}>Phone</Text>
-              <Text style={s.cValue}>+91 98401 59762</Text>
-            </View>
-            <View style={s.contactRow}>
-              <Text style={s.cLabel}>Email</Text>
-              <Text style={s.cValue}>{CONTACT.email}</Text>
-            </View>
-            <View style={s.contactRow}>
-              <Text style={s.cLabel}>Address</Text>
-              <Text style={s.cValue}>Old No.133 / New No.279, Thambu Chetty St,{'\n'}Parrys, Chennai – 600001</Text>
-            </View>
+          <View style={s.headerContact}>
+            <Link src={CONTACT.phoneHref} style={s.headerPhone}>{CONTACT.phone}</Link>
+            <Link src={`mailto:${CONTACT.email}`} style={s.headerLine}>{CONTACT.email}</Link>
+            <Link src={SITE} style={s.headerLine}>{siteLabel}</Link>
           </View>
-
         </View>
 
-        {/* ── BODY ── */}
-        <View style={s.body}>
+        {/* ── TITLE + HERO ── */}
+        <Text style={s.eyebrow}>{[p.catName, p.subName].filter(Boolean).join('  /  ').toUpperCase()}</Text>
+        <Text style={s.productName}>{p.name}</Text>
 
-          <Text style={s.productName}>{p.name}</Text>
-
-          <View style={s.metaRow}>
-            {p.catName && (
-              <View style={s.metaChip}>
-                <Text style={s.metaLabel}>Category</Text>
-                <Text style={s.metaValue}>{p.catName}</Text>
-              </View>
-            )}
-            {p.catName && p.brand && <View style={s.metaPipe} />}
-            {p.brand && (
-              <View style={s.metaChip}>
-                <Text style={s.metaLabel}>Brand</Text>
-                <Text style={s.metaValue}>{p.brandName ?? p.brand}</Text>
-              </View>
-            )}
-            {(p.catName || p.brand) && p.subName && <View style={s.metaPipe} />}
-            {p.subName && (
-              <View style={s.metaChip}>
-                <Text style={s.metaLabel}>Type</Text>
-                <Text style={s.metaValue}>{p.subName}</Text>
-              </View>
-            )}
+        <View style={s.hero} wrap={false}>
+          <View style={s.heroImgBox}>
+            {mainImg
+              ? <Image src={mainImg} style={s.image} />
+              : <Text style={s.noImgTxt}>No image available</Text>}
           </View>
 
-          <View style={s.priceRow}>
-            <View>
-              <Text style={s.priceLabel}>{p.price ? 'Starting from' : 'Pricing'}</Text>
+          <View style={s.heroInfo}>
+            <View style={s.priceBox}>
+              <Text style={s.priceLabel}>{p.price ? 'STARTING FROM' : 'PRICING'}</Text>
               <Text style={s.priceValue}>
-                {p.price ? `Rs. ${p.price.toLocaleString('en-IN')}` : 'On request'}
+                {p.price ? `₹${p.price.toLocaleString('en-IN')}` : 'On request'}
               </Text>
-            </View>
-            <Text style={s.priceNote}>
-              Prices vary by capacity, material and specification.{'\n'}Contact us for a confirmed quote before ordering.
-            </Text>
-          </View>
-
-          <View style={s.cols}>
-            <View style={s.colLeft}>
-              {mainImg
-                ? <Image src={mainImg} style={s.mainImg} />
-                : <View style={s.noImg}><Text style={s.noImgTxt}>No image available</Text></View>
-              }
-              {thumbs.length > 0 && (
-                <View style={s.thumbRow}>
-                  {thumbs.map((img, i) => <Image key={i} src={img.url} style={s.thumbImg} />)}
+              <Text style={s.priceNote}>
+                Prices vary by capacity, material and specification. Contact us for a confirmed quote before ordering.
+              </Text>
+              {brand ? (
+                <View style={s.brandBlock}>
+                  <Text style={s.priceLabel}>BRAND</Text>
+                  <Text style={s.brandName}>{brand}</Text>
                 </View>
-              )}
+              ) : null}
             </View>
+            <Link src={whatsappUrl} style={[s.button, { backgroundColor: GREEN }]}>
+              <Text style={s.buttonText}>Enquire on WhatsApp</Text>
+            </Link>
+            <Link src={CONTACT.phoneHref} style={[s.button, { backgroundColor: ORANGE }]}>
+              <Text style={s.buttonText}>Call to order</Text>
+            </Link>
+            <Link src={productUrl} style={s.buttonOutline}>
+              <Text style={s.outlineText}>View on our website</Text>
+            </Link>
+          </View>
+        </View>
 
-            <View style={s.colRight}>
-              {p.desc && (
-                <>
-                  <Text style={s.secHead}>Description</Text>
-                  <Text style={s.descText}>{stripMarkdown(p.desc)}</Text>
-                  {specRows.length > 0 && <View style={s.infoRule} />}
-                </>
-              )}
-              {specRows.length > 0 && (
-                <>
-                  <Text style={s.secHead}>Specifications</Text>
-                  <View style={s.specWrap}>
-                    {specRows.map(([k, v], i) => (
-                      <View key={k} style={[
-                        s.specRow,
-                        i % 2 === 1 ? s.specAlt : {},
-                        i === specRows.length - 1 ? s.specLast : {},
-                      ]}>
-                        <Text style={s.specKey}>{k}</Text>
-                        <Text style={s.specVal}>{v}</Text>
-                      </View>
-                    ))}
-                  </View>
-                </>
-              )}
+        {description.length > 0 && (
+          <Section title="About this product" first={<DescriptionBlock block={description[0]} />}>
+            {description.slice(1).map((block, i) => <DescriptionBlock key={i} block={block} />)}
+          </Section>
+        )}
+
+        {/* Two rows travel with the heading, so one never sits alone at a page foot. */}
+        {specRows.length > 0 && (
+          <Section title="Key specifications" first={specRows.slice(0, 2).map(specRow)}>
+            {specRows.slice(2).map((row, i) => specRow(row, i + 2))}
+          </Section>
+        )}
+
+        {galleryRows.length > 0 && (
+          <Section title="Product images" first={galleryRow(galleryRows[0], 0)}>
+            {galleryRows.slice(1).map((row, i) => galleryRow(row, i + 1))}
+          </Section>
+        )}
+
+        {/* ── CONTACT ── */}
+        <View style={s.cta} wrap={false}>
+          <Text style={s.ctaTitle}>Need a quote or help choosing?</Text>
+          <View style={s.ctaRow}>
+            <View>
+              <Text style={s.ctaLabel}>PHONE</Text>
+              <Link src={CONTACT.phoneHref} style={s.ctaValue}>{CONTACT.phone}</Link>
+            </View>
+            <View>
+              <Text style={s.ctaLabel}>WHATSAPP</Text>
+              <Link src={whatsappUrl} style={s.ctaValue}>Message us</Link>
+            </View>
+            <View>
+              <Text style={s.ctaLabel}>EMAIL</Text>
+              <Link src={`mailto:${CONTACT.email}`} style={s.ctaValue}>{CONTACT.email}</Link>
             </View>
           </View>
-
+          <Text style={s.ctaAddress}>{CONTACT.address}</Text>
         </View>
 
         {/* ── FOOTER ── */}
         <View style={s.footer} fixed>
-          <Text style={s.footLeft}>Hirani Marketing Combines — Product Datasheet</Text>
-          <Text style={s.footRight}>For reference only. Specifications subject to change without notice.</Text>
+          <Text style={s.footText}>Hirani Marketing Combines · Specifications subject to change without notice</Text>
+          <Text style={s.footText} render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
         </View>
 
       </Page>

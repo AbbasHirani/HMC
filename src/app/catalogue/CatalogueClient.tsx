@@ -152,7 +152,7 @@ export default function CatalogueClient({ categories, products: allProducts, bra
               )}
             </nav>
             <h1 style={{ fontSize: 'clamp(28px,3.4vw,40px)', marginTop: 8 }}>{title}</h1>
-            <p style={{ color: 'var(--slate)', fontSize: 16, marginTop: 8, maxWidth: 600 }}>{subtitle}</p>
+            <p style={{ color: 'var(--slate)', fontSize: 16, marginTop: 8, maxWidth: 600, whiteSpace: 'pre-line' }}>{subtitle}</p>
           </div>
         </section>
       )}

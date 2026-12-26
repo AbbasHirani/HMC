@@ -82,7 +82,9 @@ export default async function CategoryPage({ params }: Props) {
   }
 
   const h1 = `${catObj.name} in Chennai`;
-  const desc = catObj.seo?.description || buildCategoryDescription({
+  // Visitors read the admin's Description; the SEO meta description is for
+  // search engines only. A generated line covers an empty Description.
+  const desc = catObj.teaser?.trim() || buildCategoryDescription({
     name: catObj.name,
     teaser: catObj.teaser,
     subCount: catObj.subs.length,
@@ -110,7 +112,7 @@ export default async function CategoryPage({ params }: Props) {
             <Link href="/">Home</Link><span>/</span><Link href="/catalogue">Products</Link>
           </nav>
           <h1 style={{ fontSize: 'clamp(28px,3.4vw,40px)', marginTop: 8 }}>{h1}</h1>
-          {desc && <p style={{ color: 'var(--slate)', fontSize: 16, marginTop: 8, maxWidth: 680 }}>{desc}</p>}
+          {desc && <p style={{ color: 'var(--slate)', fontSize: 16, marginTop: 8, maxWidth: 680, whiteSpace: 'pre-line' }}>{desc}</p>}
         </div>
       </section>
       <Suspense

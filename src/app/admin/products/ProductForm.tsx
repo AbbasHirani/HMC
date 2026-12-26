@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { compressImageFile } from '@/lib/imageCompress';
 import { cdn } from '@/lib/img';
+import { autoProductTitle, autoProductDescription } from '@/lib/productMeta';
 import RichTextEditor from '@/components/RichTextEditor';
 import ReactCrop, { Crop, PixelCrop, centerCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
@@ -231,12 +232,8 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
 
   // ── Auto-generated SEO values (used when the override fields are left blank) ──
   const brandName = brands.find(b => b.slug === brand)?.name ?? '';
-  const autoSeoTitle = name
-    ? (brandName ? `${name} by ${brandName} — Buy in Chennai` : `${name} — Buy in Chennai`)
-    : '';
-  const autoSeoDesc = desc
-    ? `${desc.slice(0, 140)}. Available at Hirani Marketing Combines, Parrys, Chennai.`
-    : (name ? `Buy ${name} in Chennai at Hirani Marketing Combines. Genuine product, expert advice, workshop servicing available.` : '');
+  const autoSeoTitle = name ? autoProductTitle(name, brandName) : '';
+  const autoSeoDesc = name ? autoProductDescription(name, desc) : '';
   const autoSeoKeywords = [
     name, brandName,
     allSubs.find(s => s._id === subId)?.name,
@@ -356,11 +353,15 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
     setImages(prev => prev.map((img, i) => i === idx ? { ...img, alt } : img));
   }
 
+  // Stays the same while an image compresses or the list is reordered.
+  const imageKey = (img: ImgState) => (img.type === 'existing' ? img.url : img.previewUrl);
+
   async function generateSeoWithAi() {
     if (!name.trim()) { setAiError('Fill in the product name first.'); return; }
     setAiBusy(true); setAiError('');
     try {
-      const imagesPayload = await Promise.all(images.slice(0, 8).map(async (img): Promise<SeoImagePayload> => {
+      const sent = images.slice(0, 8);
+      const imagesPayload = await Promise.all(sent.map(async (img): Promise<SeoImagePayload> => {
         if (img.type === 'existing') {
           return { type: 'url', data: cdn(img.url, 800) };
         }
@@ -384,8 +385,6 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
           reader.readAsDataURL(aiFile);
         });
       }));
-      const validImages = imagesPayload.filter(img => img.data);
-
       const res = await fetch('/api/admin/seo-suggest', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -398,8 +397,8 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
           price: price ? Number(price) : null,
           specs: Object.fromEntries(specs.filter(s => s.key.trim()).map(s => [s.key.trim(), s.value.trim()])),
           useCases: useCases.filter(uc => selectedUseCases.includes(uc._id)).map(uc => uc.name),
-          imageCount: images.length,
-          images: validImages,
+          // Unfiltered: the returned alt texts line up with this list.
+          images: imagesPayload,
         }),
       });
       const raw = await res.text();
@@ -413,7 +412,8 @@ export default function ProductForm({ mode, id, cats, allSubs, brands = [], useC
       setSeoDesc(data.description ?? '');
       setSeoKeywords(data.keywords ?? '');
       if (Array.isArray(data.imageAlts) && data.imageAlts.length) {
-        setImages(prev => prev.map((img, i) => ({ ...img, alt: String(data.imageAlts?.[i] ?? img.alt) })));
+        const alts = new Map(sent.map((img, i) => [imageKey(img), String(data.imageAlts?.[i] ?? '')]));
+        setImages(prev => prev.map(img => ({ ...img, alt: alts.get(imageKey(img)) || img.alt })));
       }
     } catch {
       setAiError('Network error — could not reach the server. Check if the dev server is running.');

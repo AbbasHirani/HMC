@@ -6,12 +6,12 @@ SQL schema for the HMC project, running on Neon (Postgres).
 Files
 -----
 
-- `neon_schema.sql` — the authoritative schema: all eight tables, their
+- `neon_schema.sql` — the authoritative schema: all nine tables, their
   later-added columns, and the indexes. Every statement is `IF NOT EXISTS`,
   so it is safe to re-run against a live database.
 
 Tables: `categories`, `subcategories`, `brands`, `products`, `use_cases`,
-`product_use_cases`, `repair_jobs`, `enquiries`.
+`product_use_cases`, `repair_jobs`, `enquiries`, `redirects`.
 
 Two ways to apply it
 --------------------

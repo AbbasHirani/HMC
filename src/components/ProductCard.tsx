@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, TouchEvent, MouseEvent } from 'react';
+import { useState, useEffect, useRef, useSyncExternalStore, TouchEvent, MouseEvent } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import type { Product } from '@/lib/data';
@@ -13,7 +13,12 @@ import { IconArrow } from './Icons';
 const intersectingCards = new Map<string, IntersectionObserverEntry>();
 let sharedObserver: IntersectionObserver | null = null;
 let activeMobileSlug: string | null = null;
-const scrollListeners = new Set<(slug: string | null) => void>();
+const scrollListeners = new Set<() => void>();
+
+function subscribeActiveSlug(listener: () => void) {
+  scrollListeners.add(listener);
+  return () => { scrollListeners.delete(listener); };
+}
 
 function getSharedObserver() {
   if (typeof window === 'undefined') return null;
@@ -47,7 +52,7 @@ function getSharedObserver() {
 
       if (activeMobileSlug !== bestSlug) {
         activeMobileSlug = bestSlug;
-        scrollListeners.forEach(l => l(activeMobileSlug));
+        scrollListeners.forEach(l => l());
       }
     }, {
       rootMargin: "-25% 0px -25% 0px", // Focus on the middle 50% of the screen
@@ -62,7 +67,11 @@ export default function ProductCard({ p, dark, priority }: { p: Product; dark?: 
   const images = p.images?.map(i => cdn(i.url, 800)).filter(Boolean) as string[] ?? [];
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
-  const [isInView, setIsInView] = useState(false);
+  const isInView = useSyncExternalStore(
+    subscribeActiveSlug,
+    () => activeMobileSlug === p.slug,
+    () => false,
+  );
   const touchStartX = useRef<number | null>(null);
   const cardRef = useRef<HTMLAnchorElement>(null);
 
@@ -76,16 +85,8 @@ export default function ProductCard({ p, dark, priority }: { p: Product; dark?: 
       el.dataset.slug = p.slug;
       obs.observe(el);
     }
-    
-    const listener = (slug: string | null) => {
-      setIsInView(slug === p.slug);
-    };
-    scrollListeners.add(listener);
-    
-    setIsInView(activeMobileSlug === p.slug);
-    
+
     return () => {
-      scrollListeners.delete(listener);
       if (el && obs) {
         obs.unobserve(el);
         intersectingCards.delete(p.slug);

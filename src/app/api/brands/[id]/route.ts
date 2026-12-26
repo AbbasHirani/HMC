@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { sql } from '@/lib/db';
+import { recordRedirects } from '@/lib/redirects';
 import { deleteFromCloudinary } from '@/lib/cloudinary';
 import { check, reqStr, optHttpUrl } from '@/lib/validate';
 
@@ -43,6 +44,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   if (prevSlug !== body.slug) {
     await sql`UPDATE products SET brand = ${body.slug} WHERE LOWER(brand) = ${prevSlug.toLowerCase()}`;
+    await recordRedirects([[`/brand/${prevSlug}`, `/brand/${body.slug}`]]);
   }
 
   // Delete replaced/removed logo only after the DB update succeeds.
@@ -50,8 +52,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     await deleteFromCloudinary(prevLogoPublicId);
   }
 
-  revalidateTag('brands', 'max');
-  revalidateTag('products', 'max');
+  const profile = prevSlug !== body.slug ? { expire: 0 } : 'max';
+  revalidateTag('brands', profile);
+  revalidateTag('products', profile);
   revalidatePath('/');
   revalidatePath('/brands');
   revalidatePath('/catalogue');

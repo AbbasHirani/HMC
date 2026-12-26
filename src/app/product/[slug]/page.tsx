@@ -1,11 +1,12 @@
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { findRedirect } from '@/lib/redirects';
 import type { Metadata } from 'next';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import ProductClient from './ProductClient';
 import { findProductBySlug, getAllProductSlugs, getProducts, getMostEnquiredProducts } from '@/lib/queries';
 import { jsonLd } from '@/lib/jsonLd';
-import { stripMarkdown } from '@/lib/markdown';
+import { autoProductTitle, autoProductDescription } from '@/lib/productMeta';
 import { buildProductSchema } from '@/lib/productSchema';
 
 export const revalidate = 60;
@@ -27,25 +28,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!p) return { title: 'Product Not Found' };
 
   // Admin SEO overrides win; otherwise fall back to auto-generated values.
-  // Truncate product name at word boundary so the full title stays under 60 chars.
-  const MAX_TITLE = 60;
-  const suffix = ' — Buy in Chennai';
-  const brandSuffix = p.brandName ? ` by ${p.brandName}` : '';
-  const fullTitle = `${p.name}${brandSuffix}${suffix}`;
-  const autoTitle = fullTitle.length <= MAX_TITLE
-    ? fullTitle
-    : fullTitle.length - brandSuffix.length <= MAX_TITLE
-      ? `${p.name}${suffix}`
-      : `${p.name.slice(0, MAX_TITLE - suffix.length).replace(/\s\S*$/, '')}${suffix}`;
-
-  // Truncate at word boundary so the appended sentence doesn't look broken.
-  const plainDesc = stripMarkdown(p.desc);
-  const descBase = plainDesc.length > 140
-    ? plainDesc.slice(0, 140).replace(/\s+\S*$/, '') + '…'
-    : plainDesc;
-  const autoDesc = descBase
-    ? `${descBase} Available at Hirani Marketing Combines, Parrys, Chennai.`
-    : `Buy ${p.name} in Chennai at Hirani Marketing Combines. Genuine product, expert advice, workshop servicing available.`;
+  const autoTitle = autoProductTitle(p.name, p.brandName);
+  const autoDesc = autoProductDescription(p.name, p.desc);
 
   const autoKeywords = [
     p.name, p.brandName, p.subName, p.catName,
@@ -90,7 +74,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
   const product = await findProductBySlug(slug).catch(() => undefined);
-  if (!product) notFound();
+  if (!product) {
+    const movedTo = await findRedirect(`/product/${slug}`);
+    if (movedTo) permanentRedirect(movedTo);
+    notFound();
+  }
 
   const related = await getProducts({ subcategorySlug: product.sub })
     .then(all => all.filter(r => r.slug !== slug).slice(0, 4))

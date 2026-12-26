@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { revalidatePath, revalidateTag } from 'next/cache';
+import { recordRedirects } from '@/lib/redirects';
 import { check, reqStr, optStr } from '@/lib/validate';
 
 type Params = { params: Promise<{ id: string }> };
@@ -22,16 +23,23 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const prevName = existing[0].name as string;
   const catSlug = (body.categorySlug as string | undefined) || (existing[0].category_slug as string | null);
 
-  await sql`
-    UPDATE subcategories SET
-      slug = ${body.slug},
-      name = ${body.name},
-      blurb = ${body.blurb ?? ''},
-      sort_order = ${body.order ?? 999},
-      seo = ${body.seo ?? '{}'},
-      updated_at = NOW()
-    WHERE id = ${id}
-  `;
+  try {
+    await sql`
+      UPDATE subcategories SET
+        slug = ${body.slug},
+        name = ${body.name},
+        blurb = ${body.blurb ?? ''},
+        sort_order = ${body.order ?? 999},
+        seo = ${body.seo ?? '{}'},
+        updated_at = NOW()
+      WHERE id = ${id}
+    `;
+  } catch (e: unknown) {
+    if ((e as { code?: string })?.code === '23505') {
+      return NextResponse.json({ error: 'Another subcategory in this category already uses that name or URL.' }, { status: 409 });
+    }
+    throw e;
+  }
 
   if (prevSlug !== body.slug || prevName !== body.name) {
     await sql`
@@ -42,7 +50,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     revalidateTag('products', 'max');
   }
 
-  revalidateTag('categories', 'max');
+  const slugChanged = prevSlug !== body.slug;
+  if (slugChanged && catSlug) {
+    await recordRedirects([[`/catalogue/${catSlug}/${prevSlug}`, `/catalogue/${catSlug}/${body.slug}`]]);
+  }
+
+  revalidateTag('categories', slugChanged ? { expire: 0 } : 'max');
+  if (slugChanged) revalidateTag('products', { expire: 0 });
   revalidatePath('/');
   revalidatePath('/catalogue');
   if (catSlug) {

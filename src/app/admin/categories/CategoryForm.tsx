@@ -47,6 +47,9 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
   const [editSubSeoTitle, setEditSubSeoTitle] = useState('');
   const [editSubSeoDescription, setEditSubSeoDescription] = useState('');
 
+  // Set once a new category is created, so retrying a failed save updates it
+  // instead of creating it twice.
+  const [savedId, setSavedId] = useState(id);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
@@ -96,7 +99,15 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
   }
 
   function saveEditSub(idx: number) {
-    setSubs(prev => prev.map((s, i) => i === idx ? { ...s, name: editSubName, slug: slugify(editSubName), blurb: editSubBlurb, seo: { title: editSubSeoTitle, description: editSubSeoDescription } } : s));
+    setSubs(prev => prev.map((s, i) => i === idx ? {
+      ...s,
+      name: editSubName,
+      // Only a real rename moves the URL; editing SEO or the blurb leaves it.
+      slug: editSubName === s.name ? s.slug : slugify(editSubName),
+      blurb: editSubBlurb,
+      // Keep the SEO fields this form has no input for, such as keywords.
+      seo: { ...s.seo, title: editSubSeoTitle, description: editSubSeoDescription },
+    } : s));
     setEditSubId(null);
   }
 
@@ -170,19 +181,27 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
       const res = await fetch('/api/upload', { method: 'POST', body: fd });
       if (!res.ok) { setError('Image upload failed.'); setSaving(false); return; }
       const data = await res.json();
-      if (data.url) { finalImageUrl = data.url; finalImagePublicId = data.publicId; }
+      if (data.url) {
+        finalImageUrl = data.url;
+        finalImagePublicId = data.publicId;
+        // Don't upload it again if a later step fails and the save is retried.
+        setImageUrl(data.url);
+        setImagePublicId(data.publicId);
+        setImageFile(null);
+      }
     }
 
     const body = { name, slug, icon, teaser, footText, order: Number(order), imageUrl: finalImageUrl, imagePublicId: finalImagePublicId, seo: { title: seoTitle, description: seoDescription, keywords: seoKeywords } };
 
-    let catId = id;
-    if (mode === 'new') {
+    let catId = savedId;
+    if (!catId) {
       const res = await fetch('/api/categories', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) { setError(data.error ?? 'Save failed'); setSaving(false); return; }
-      catId = data._id;
+      catId = data._id as string;
+      setSavedId(catId);
     } else {
-      const res = await fetch(`/api/categories/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const res = await fetch(`/api/categories/${catId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setError(data.error ?? 'Save failed');
@@ -191,19 +210,37 @@ export default function CategoryForm({ mode, id, initial, initialSubs = [] }: Pr
       }
     }
 
+    const failures: string[] = [];
+
     // Delete subcategories removed in the editor
+    const notDeleted: string[] = [];
     for (const subId of deletedSubIds) {
-      await fetch(`/api/subcategories/${subId}`, { method: 'DELETE' });
+      const res = await fetch(`/api/subcategories/${subId}`, { method: 'DELETE' });
+      if (!res.ok && res.status !== 404) notDeleted.push(subId);
     }
+    setDeletedSubIds(notDeleted);
+    if (notDeleted.length) failures.push('some removed subcategories could not be deleted');
 
     // Sync remaining & new subcategories
-    for (const sub of subs) {
+    const synced = [...subs];
+    for (const [i, sub] of subs.entries()) {
       const subBody = { categoryId: catId, categorySlug: slug, slug: sub.slug, name: sub.name, order: sub.order, blurb: sub.blurb, seo: sub.seo };
-      if (sub.isNew || !sub._id) {
-        await fetch('/api/subcategories', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(subBody) });
-      } else {
-        await fetch(`/api/subcategories/${sub._id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(subBody) });
-      }
+      const isNew = sub.isNew || !sub._id;
+      const res = await fetch(isNew ? '/api/subcategories' : `/api/subcategories/${sub._id}`, {
+        method: isNew ? 'POST' : 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(subBody),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) failures.push(`"${sub.name}": ${data.error ?? `save failed (${res.status})`}`);
+      else if (isNew) synced[i] = { ...sub, _id: data._id, isNew: false };
+    }
+    setSubs(synced);
+
+    if (failures.length) {
+      setError(`The category was saved, but ${failures.join('; ')}.`);
+      setSaving(false);
+      return;
     }
 
     router.push('/admin/categories');

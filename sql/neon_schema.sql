@@ -151,3 +151,11 @@ CREATE TABLE IF NOT EXISTS enquiries (
 CREATE INDEX IF NOT EXISTS idx_enquiries_created_at   ON enquiries(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_enquiries_product_slug ON enquiries(product_slug);
 CREATE INDEX IF NOT EXISTS idx_enquiries_status_source ON enquiries(status, source);
+
+-- ─── Renamed pages ───────────────────────────────────────────────────────────
+-- Old URL → new URL, written when a slug changes (see src/lib/redirects.ts).
+CREATE TABLE IF NOT EXISTS redirects (
+  from_path  TEXT PRIMARY KEY,
+  to_path    TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT now()
+);

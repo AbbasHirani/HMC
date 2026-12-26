@@ -18,6 +18,7 @@ interface ChatMessage { role: 'user' | 'assistant'; content: string }
 const MAX_HISTORY = 16;       // keep the last N turns to bound token usage
 const MAX_MSG_CHARS = 2000;   // cap a single message
 const MAX_TOTAL_CHARS = 12000; // cap the whole conversation we forward
+const MAX_PATH_CHARS = 200;   // cap the page path, which also goes into the prompt
 
 // NOTE ON ORDERING: everything invariant (the persona, then the catalogue)
 // comes first, and the two values that change per request — today's date and
@@ -231,7 +232,9 @@ export async function POST(req: NextRequest) {
   // /api/chat is public in proxy.ts, so never trust a client-supplied isAdmin
   // flag without verifying the signed admin session cookie.
   const isAdmin = Boolean(body.isAdmin) && await hasValidAdminSession(req);
-  const currentPath = body.currentPath;
+  const currentPath = typeof body.currentPath === 'string'
+    ? body.currentPath.slice(0, MAX_PATH_CHARS)
+    : undefined;
 
   const geminiBody = {
     system_instruction: { parts: [{ text: isAdmin ? seoSystemPrompt(catalog, currentPath) : systemPrompt(catalog, currentPath) }] },

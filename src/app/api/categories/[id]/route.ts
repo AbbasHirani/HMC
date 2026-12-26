@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { sql } from '@/lib/db';
+import { recordRedirects } from '@/lib/redirects';
 import { deleteFromCloudinary } from '@/lib/cloudinary';
 import { check, reqStr, optStr, optHttpUrl } from '@/lib/validate';
 
@@ -47,6 +48,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
     WHERE id = ${id}
   `;
 
+  const slugChanged = prevSlug !== body.slug;
+  // A new URL must resolve at once, so don't serve stale data after a rename.
+  const profile = slugChanged ? { expire: 0 } : 'max';
+
   // Keep denormalised copies in sync when a category is renamed or re-slugged.
   if (prevSlug !== body.slug || prevName !== body.name) {
     if (prevSlug !== body.slug) {
@@ -57,7 +62,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       SET category_slug = ${body.slug}, category_name = ${body.name}
       WHERE category_id = ${id}
     `;
-    revalidateTag('products', 'max');
+    revalidateTag('products', profile);
   }
 
   // Delete replaced/removed Cloudinary asset only after the DB update succeeds.
@@ -65,11 +70,20 @@ export async function PUT(req: NextRequest, { params }: Params) {
     await deleteFromCloudinary(prevImagePublicId);
   }
 
-  revalidateTag('categories', 'max');
+  revalidateTag('categories', profile);
   revalidatePath('/');
   revalidatePath('/catalogue');
   revalidatePath(`/catalogue/${body.slug}`);
-  if (prevSlug !== body.slug) revalidatePath(`/catalogue/${prevSlug}`);
+  if (slugChanged) {
+    // The subcategory pages live under the category's slug, so they move too.
+    const subs = await sql`SELECT slug FROM subcategories WHERE category_id = ${id}`;
+    const moves: Array<[string, string]> = [
+      [`/catalogue/${prevSlug}`, `/catalogue/${body.slug}`],
+      ...subs.map((s): [string, string] => [`/catalogue/${prevSlug}/${s.slug}`, `/catalogue/${body.slug}/${s.slug}`]),
+    ];
+    await recordRedirects(moves);
+    for (const [from] of moves) revalidatePath(from);
+  }
   return NextResponse.json({ ok: true });
 }
 

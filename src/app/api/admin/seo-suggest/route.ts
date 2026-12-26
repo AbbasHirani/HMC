@@ -36,11 +36,10 @@ interface SeoSuggestBody {
   price?: number | null;
   specs?: Record<string, string>;
   useCases?: string[];
-  imageCount?: number;
   images?: { type: 'url' | 'base64'; data: string; mime?: string }[];
 }
 
-function buildPrompt(p: SeoSuggestBody): string {
+function buildPrompt(p: SeoSuggestBody, imageCount: number): string {
   const specLines = Object.entries(p.specs ?? {}).map(([k, v]) => `  - ${k}: ${v}`).join('\n');
   return `You are a senior SEO specialist writing metadata for a local e-commerce product page. Your output directly affects Google rankings and click-through rates in Chennai, India.
 
@@ -60,7 +59,7 @@ THE PRODUCT:
 - Description: ${p.desc || '(none)'}
 ${specLines ? `- Specifications:\n${specLines}` : ''}
 ${p.useCases?.length ? `- Use cases / applications: ${p.useCases.join(', ')}` : ''}
-- Number of product images: ${p.imageCount ?? 0}
+- Number of product images: ${imageCount}
 
 GENERATE the following fields. Follow every rule exactly — character counts are hard limits:
 
@@ -99,7 +98,7 @@ GENERATE the following fields. Follow every rule exactly — character counts ar
    h. "Hirani Marketing Combines" as one keyword
    - Lowercase except proper nouns and brand names. NO generic fillers like "best", "top", "cheap".
 
-4. "imageAlts" — Array of EXACTLY ${Math.max(p.imageCount ?? 0, 0)} alt text strings (empty array if 0 images). Rules:
+4. "imageAlts" — Array of EXACTLY ${imageCount} alt text strings (empty array if 0 images). Rules:
    - Describe EXACTLY what is physically visible in each image (front view, side view, nameplate, label, packaging, angle, etc.) — the images are passed to you so look at them carefully.
    - Each alt text: 80–120 characters, unique per image, includes the product name.
    - First image: include brand name and "Hirani Marketing Combines, Chennai".
@@ -124,13 +123,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Product name is required — fill it in first.' }, { status: 400 });
   }
 
-  const parts: GeminiPart[] = [{ text: buildPrompt(body) }];
+  const imageParts: GeminiPart[] = [];
+  // Position in body.images of each image the model receives. Some are skipped
+  // (not on Cloudinary, too large, unreachable), so the two lists can differ.
+  const attached: number[] = [];
 
   if (Array.isArray(body.images)) {
-    for (const img of body.images.slice(0, MAX_AI_IMAGES)) {
+    for (const [index, img] of body.images.slice(0, MAX_AI_IMAGES).entries()) {
       if (img.type === 'base64' && img.data) {
         if (img.data.length > Math.ceil(MAX_IMAGE_BYTES * 1.4)) continue;
-        parts.push({ inlineData: { mimeType: img.mime || 'image/jpeg', data: img.data } });
+        imageParts.push({ inlineData: { mimeType: img.mime || 'image/jpeg', data: img.data } });
+        attached.push(index);
       } else if (img.type === 'url' && img.data) {
         if (!isAllowedImageUrl(img.data)) continue;
         try {
@@ -145,7 +148,8 @@ export async function POST(req: NextRequest) {
           if (contentLen > MAX_IMAGE_BYTES) continue;
           const buf = await r.arrayBuffer();
           if (buf.byteLength === 0 || buf.byteLength > MAX_IMAGE_BYTES) continue;
-          parts.push({
+          attached.push(index);
+          imageParts.push({
             inlineData: {
               mimeType: mime,
               data: Buffer.from(buf).toString('base64'),
@@ -157,6 +161,8 @@ export async function POST(req: NextRequest) {
       }
     }
   }
+
+  const parts: GeminiPart[] = [{ text: buildPrompt(body, attached.length) }, ...imageParts];
 
   const geminiBody = {
     contents: [{ role: 'user', parts }],
@@ -206,11 +212,16 @@ export async function POST(req: NextRequest) {
     const json = await upstream.json();
     const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
     const parsed = JSON.parse(text);
+    // One entry per submitted image, blank where the model never saw it.
+    const imageAlts: string[] = Array.from({ length: body.images?.length ?? 0 }, () => '');
+    if (Array.isArray(parsed.imageAlts)) {
+      attached.forEach((index, i) => { imageAlts[index] = String(parsed.imageAlts[i] ?? ''); });
+    }
     return NextResponse.json({
       title: String(parsed.title ?? ''),
       description: String(parsed.description ?? ''),
       keywords: String(parsed.keywords ?? ''),
-      imageAlts: Array.isArray(parsed.imageAlts) ? parsed.imageAlts.map(String) : [],
+      imageAlts,
     });
   } catch {
     return NextResponse.json({ error: 'AI returned an unexpected response. Try again.' }, { status: 502 });

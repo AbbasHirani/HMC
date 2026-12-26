@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { findRedirect } from '@/lib/redirects';
 import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
@@ -70,7 +71,11 @@ export default async function CategoryPage({ params }: Props) {
   ]);
 
   const catObj = categories.find(c => c.slug === category);
-  if (!catObj) notFound();
+  if (!catObj) {
+    const movedTo = await findRedirect(`/catalogue/${category}`);
+    if (movedTo) permanentRedirect(movedTo);
+    notFound();
+  }
 
   for (const p of products) {
     p.ucSlugs = ucFilters.byProduct.get(p._id) ?? [];

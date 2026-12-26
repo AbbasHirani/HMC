@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { sql } from '@/lib/db';
+import { recordRedirects } from '@/lib/redirects';
 import { deleteFromCloudinary } from '@/lib/cloudinary';
 import { check, reqStr, optStr, optNum, optArrayMax } from '@/lib/validate';
 
@@ -123,7 +124,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
     }
   }
 
-  revalidateTag('products', 'max');
+  const prevSlug = existing[0].slug as string | null;
+  const slugChanged = Boolean(prevSlug) && prevSlug !== body.slug;
+  if (slugChanged) {
+    await recordRedirects([[`/product/${prevSlug}`, `/product/${body.slug}`]]);
+    // Past enquiries are matched to products by slug.
+    await sql`UPDATE enquiries SET product_slug = ${body.slug} WHERE product_slug = ${prevSlug}`
+      .catch(err => console.error('Could not move enquiries to the new slug', err));
+  }
+
+  // A new URL must resolve at once, so don't serve stale data after a rename.
+  revalidateTag('products', slugChanged ? { expire: 0 } : 'max');
   revalidateTag('use-cases', 'max');
   revalidatePath('/');
   revalidatePath('/catalogue');
@@ -134,7 +145,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
   if (body.brand) revalidatePath(`/brand/${String(body.brand).toLowerCase()}`);
 
-  const prevSlug = existing[0].slug as string | null;
   const prevBrand = existing[0].brand as string | null;
   const prevCat = existing[0].category_slug as string | null;
   const prevSub = existing[0].subcategory_slug as string | null;

@@ -1,4 +1,5 @@
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { findRedirect } from '@/lib/redirects';
 import type { Metadata } from 'next';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
@@ -50,7 +51,11 @@ export default async function BrandPage({ params }: Props) {
     getProducts({ brandSlug: slug }).catch(() => []),
   ]);
   const brand = brands.find(b => b.slug === slug);
-  if (!brand) notFound();
+  if (!brand) {
+    const movedTo = await findRedirect(`/brand/${slug}`);
+    if (movedTo) permanentRedirect(movedTo);
+    notFound();
+  }
 
   const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://hiranimarketingcombines.in';
   

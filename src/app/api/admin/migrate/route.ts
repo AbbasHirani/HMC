@@ -9,6 +9,58 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  // Core tables, needed on a brand-new database. Must match sql/neon_schema.sql.
+  await sql`
+    CREATE TABLE IF NOT EXISTS categories (
+      id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      slug            TEXT UNIQUE NOT NULL,
+      name            TEXT NOT NULL,
+      icon            TEXT,
+      teaser          TEXT,
+      foot_text       TEXT,
+      image_url       TEXT,
+      image_public_id TEXT,
+      sort_order      INT DEFAULT 999,
+      created_at      TIMESTAMPTZ DEFAULT now(),
+      updated_at      TIMESTAMPTZ DEFAULT now()
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS subcategories (
+      id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      category_id   UUID REFERENCES categories(id) ON DELETE CASCADE,
+      category_slug TEXT,
+      slug          TEXT NOT NULL,
+      name          TEXT NOT NULL,
+      blurb         TEXT,
+      sort_order    INT DEFAULT 999,
+      created_at    TIMESTAMPTZ DEFAULT now(),
+      updated_at    TIMESTAMPTZ DEFAULT now(),
+      UNIQUE (category_id, slug)
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS products (
+      id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      slug             TEXT UNIQUE NOT NULL,
+      name             TEXT NOT NULL,
+      description      TEXT,
+      category_id      UUID REFERENCES categories(id) ON DELETE SET NULL,
+      subcategory_id   UUID REFERENCES subcategories(id) ON DELETE SET NULL,
+      category_slug    TEXT,
+      subcategory_slug TEXT,
+      category_name    TEXT,
+      subcategory_name TEXT,
+      price            NUMERIC,
+      tag              TEXT,
+      featured         BOOLEAN DEFAULT false,
+      images           JSONB DEFAULT '[]'::jsonb,
+      specs            JSONB DEFAULT '{}'::jsonb,
+      created_at       TIMESTAMPTZ DEFAULT now(),
+      updated_at       TIMESTAMPTZ DEFAULT now()
+    )
+  `;
+
   await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS brand text`;
   await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS seo JSONB DEFAULT '{}'::jsonb`;
   await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS videos JSONB DEFAULT '[]'::jsonb`;
@@ -73,6 +125,13 @@ export async function POST(req: NextRequest) {
       message TEXT,
       source TEXT NOT NULL DEFAULT 'quote',
       status TEXT NOT NULL DEFAULT 'new',
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS redirects (
+      from_path TEXT PRIMARY KEY,
+      to_path TEXT NOT NULL,
       created_at TIMESTAMPTZ DEFAULT NOW()
     )
   `;

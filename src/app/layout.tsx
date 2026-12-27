@@ -158,7 +158,7 @@ const localBusinessSchema = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sora.variable} ${manrope.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${sora.variable} ${manrope.variable}`}>
       <head>
         <link rel="icon" href="/logo-mark.png" />
         <link rel="apple-touch-icon" href="/logo-mark.png" />

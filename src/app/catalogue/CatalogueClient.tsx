@@ -119,13 +119,19 @@ export default function CatalogueClient({ categories, products: allProducts, bra
 
   // Card-view categories show one card per group; picking a group, searching or
   // filtering goes back to a product list. Empty groups are left out.
+  const shownCats = categories.filter(c => catProdCount(c.slug) > 0);
+  const showCategoryCards = !cat && !q.trim() && !brand && !uc && shownCats.length > 0;
   const cardView = !!cat && CARD_VIEW_CATEGORIES.includes(cat);
   const shownSubs = cardView ? subs.filter(s => s.slug === sub || subProdCount(cat!, s.slug) > 0) : subs;
   const showCards = cardView && !sub && !q.trim() && !brand && !uc && shownSubs.length > 0;
   // Products that belong to no group would otherwise be unreachable here.
-  const listed = showCards ? products.filter(p => !subs.some(s => s.slug === p.sub)) : products;
+  const listed = showCategoryCards
+    ? []
+    : showCards
+      ? products.filter(p => !subs.some(s => s.slug === p.sub))
+      : products;
 
-  const title = subObj ? subObj.name : (catObj ? catObj.name : 'All products');
+  const title = subObj ? subObj.name : (catObj ? catObj.name : (showCategoryCards ? 'Product categories' : 'All products'));
   const subtitle = subObj?.blurb
     || (catObj ? catObj.teaser : 'Browse the full Hirani Marketing Combines catalogue — pumps, water systems, fountains, pressure washers, hydraulics and spares.');
 
@@ -135,11 +141,17 @@ export default function CatalogueClient({ categories, products: allProducts, bra
     '@type': 'ItemList',
     name: title,
     description: subtitle,
-    itemListElement: products.map((p, i) => ({
-      '@type': 'ListItem',
-      position: i + 1,
-      url: `${SITE}/product/${p.slug}`,
-    })),
+    itemListElement: showCategoryCards
+      ? shownCats.map((c, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          url: `${SITE}/catalogue/${c.slug}`,
+        }))
+      : products.map((p, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          url: `${SITE}/product/${p.slug}`,
+        })),
   };
 
   return (
@@ -258,7 +270,11 @@ export default function CatalogueClient({ categories, products: allProducts, bra
             <div style={{ minWidth: 0 }}>
               <div className="sticky-mobile-header">
                 <div className="list-toolbar">
-                  <span className="lt-count desktop-only"><b>{products.length}</b> products</span>
+                  <span className="lt-count desktop-only">
+                    {showCategoryCards
+                      ? <><b>{shownCats.length}</b> categories · {products.length} products</>
+                      : <><b>{products.length}</b> products</>}
+                  </span>
                   <div className="searchbox">
                     <IconSearch />
                     <input type="text" placeholder="Search products…" value={q} onChange={e => setQ(e.target.value)} />
@@ -284,6 +300,20 @@ export default function CatalogueClient({ categories, products: allProducts, bra
                 </div>
               )}
 
+              {showCategoryCards && (
+                <div className="cat6-grid">
+                  {shownCats.map(c => (
+                    <SubCategoryCard
+                      key={c.slug}
+                      href={`/catalogue/${c.slug}`}
+                      name={c.name}
+                      imageUrl={c.imageUrl || allProducts.find(p => p.cat === c.slug && p.images.length > 0)?.images[0].url}
+                      count={catProdCount(c.slug)}
+                    />
+                  ))}
+                </div>
+              )}
+
               {showCards && (
                 <div className="cat6-grid" style={{ marginBottom: listed.length > 0 ? 24 : 0 }}>
                   {shownSubs.map(s => (
@@ -303,7 +333,7 @@ export default function CatalogueClient({ categories, products: allProducts, bra
                 <div className="prod-grid">
                   {listed.map(p => <ProductCard key={p.slug} p={p} />)}
                 </div>
-              ) : !showCards && (
+              ) : !showCards && !showCategoryCards && (
                 <div className="empty">No products match — try another search or category.</div>
               )}
             </div>

@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { uploadToCloudinary, deleteFromCloudinary } from '@/lib/cloudinary';
+import { warmImage } from '@/lib/img';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest) {
   const resourceType = file.type.startsWith('video/') ? 'video' : 'image';
   const buffer = Buffer.from(await file.arrayBuffer());
   const result = await uploadToCloudinary(buffer, `HMC/${folder}`, publicId, resourceType);
+  if (resourceType === 'image') after(() => warmImage(result.url));
   return NextResponse.json({ ...result, resourceType });
 }
 

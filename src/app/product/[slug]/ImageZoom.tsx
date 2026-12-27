@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 
 interface Props {
   src: string;
+  /** Small copy of the same photo, shown while the large one is downloading. */
+  placeholder?: string;
   alt: string;
   height?: number | string;
   allImages?: { url: string }[];
@@ -13,7 +15,7 @@ interface Props {
 
 const SCALE = 2.6;
 
-export default function ImageZoom({ src, alt, height = '100%', allImages = [], activeIndex = 0, onIndexChange }: Props) {
+export default function ImageZoom({ src, placeholder, alt, height = '100%', allImages = [], activeIndex = 0, onIndexChange }: Props) {
   const [hovered, setHovered] = useState(false);
   const [origin, setOrigin] = useState('50% 50%');
   const [lightbox, setLightbox] = useState(false);
@@ -64,6 +66,8 @@ export default function ImageZoom({ src, alt, height = '100%', allImages = [], a
         }}
       >
         <img
+          // A new element per photo, so the previous one doesn't linger while this loads.
+          key={src}
           src={src}
           alt={alt}
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -74,6 +78,8 @@ export default function ImageZoom({ src, alt, height = '100%', allImages = [], a
             height: '100%',
             objectFit: 'contain',
             display: 'block',
+            background: placeholder ? `url("${placeholder}") center / contain no-repeat` : undefined,
+            color: 'transparent', // no alt text flashing over the photo area while loading
             transform: hovered ? `scale(${SCALE})` : 'scale(1)',
             transformOrigin: origin,
             transition: hovered ? 'transform 0.12s ease-out' : 'transform 0.25s ease-out',

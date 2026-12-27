@@ -51,6 +51,15 @@ export default function ProductClient({ product: p, related = [], popular = [] }
   const [activeThumb, setActiveThumb] = useState(0);
   const [showModal, setShowModal] = useState(false);
 
+  // Once the page has loaded, fetch the other large photos in the background so
+  // that clicking a thumbnail shows its photo straight away.
+  useEffect(() => {
+    const preload = () => (p.images ?? []).slice(1).forEach(img => { new window.Image().src = cdn(img.url, 1400); });
+    if (document.readyState === 'complete') { preload(); return; }
+    window.addEventListener('load', preload, { once: true });
+    return () => window.removeEventListener('load', preload);
+  }, [p.images]);
+
   // Record this product in the visitor's "recently viewed" list (localStorage).
   useEffect(() => {
     try {
@@ -141,6 +150,7 @@ export default function ProductClient({ product: p, related = [], popular = [] }
                   activeMedia.type === 'image' ? (
                     <ImageZoom
                       src={activeMedia.url}
+                      placeholder={activeMedia.thumbUrl}
                       alt={activeMedia.alt || imgAlt(activeThumb)}
                       height="100%"
                       allImages={imgs.map(i => ({ url: i.url }))}

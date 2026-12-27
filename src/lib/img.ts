@@ -19,3 +19,17 @@ export function cdn(url: string | null | undefined, maxWidth?: number): string {
   const transform = maxWidth ? `f_auto,q_auto,w_${maxWidth},c_limit` : 'f_auto,q_auto';
   return url.replace('/upload/', `/upload/${transform}/`);
 }
+
+/** The sizes the storefront asks for: gallery thumbnail, product card and main photo. */
+export const STOREFRONT_WIDTHS = [240, 800, 1400];
+
+// Cloudinary builds a resized copy the first time it is requested, which makes
+// the first visitor wait. Requesting each size right after upload avoids that.
+export async function warmImage(url: string): Promise<void> {
+  await Promise.allSettled(
+    STOREFRONT_WIDTHS.map(async w => {
+      const res = await fetch(cdn(url, w), { headers: { Accept: 'image/avif,image/webp,image/*' } });
+      await res.arrayBuffer();
+    })
+  );
+}

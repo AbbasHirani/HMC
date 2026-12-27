@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { deleteFromCloudinary } from '@/lib/cloudinary';
+import { scheduleIndexNow } from '@/lib/indexnow';
 import { check, reqStr, optStr, optHttpUrl } from '@/lib/validate';
 
 async function ensureBeforeColumns() {
@@ -83,6 +84,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   revalidatePath('/services');
   revalidatePath('/ta/services');
+  scheduleIndexNow(['/services', '/ta/services']);
   return NextResponse.json(rows[0]);
 }
 
@@ -103,5 +105,6 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
 
   revalidatePath('/services');
   revalidatePath('/ta/services');
+  scheduleIndexNow(['/services', '/ta/services']);
   return NextResponse.json({ ok: true });
 }

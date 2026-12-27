@@ -3,6 +3,7 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { sql } from '@/lib/db';
 import { recordRedirects } from '@/lib/redirects';
 import { deleteFromCloudinary } from '@/lib/cloudinary';
+import { scheduleIndexNow } from '@/lib/indexnow';
 import { check, reqStr, optStr, optNum, optArrayMax } from '@/lib/validate';
 
 type Params = { params: Promise<{ id: string }> };
@@ -157,6 +158,19 @@ export async function PUT(req: NextRequest, { params }: Params) {
     revalidatePath(`/catalogue/${prevCat}/${prevSub}`);
   }
 
+  scheduleIndexNow([
+    '/',
+    '/catalogue',
+    `/product/${body.slug}`,
+    body.categorySlug ? `/catalogue/${body.categorySlug}` : '',
+    body.categorySlug && body.subcategorySlug ? `/catalogue/${body.categorySlug}/${body.subcategorySlug}` : '',
+    body.brand ? `/brand/${String(body.brand).toLowerCase()}` : '',
+    prevSlug && prevSlug !== body.slug ? `/product/${prevSlug}` : '',
+    prevBrand && prevBrand.toLowerCase() !== String(body.brand ?? '').toLowerCase() ? `/brand/${prevBrand.toLowerCase()}` : '',
+    prevCat && prevCat !== body.categorySlug ? `/catalogue/${prevCat}` : '',
+    prevCat && prevSub && (prevCat !== body.categorySlug || prevSub !== body.subcategorySlug) ? `/catalogue/${prevCat}/${prevSub}` : '',
+  ]);
+
   return NextResponse.json({ ok: true });
 }
 
@@ -203,6 +217,15 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (rows[0].category_slug && rows[0].subcategory_slug) {
     revalidatePath(`/catalogue/${rows[0].category_slug}/${rows[0].subcategory_slug}`);
   }
+
+  scheduleIndexNow([
+    '/',
+    '/catalogue',
+    rows[0].slug ? `/product/${rows[0].slug}` : '',
+    rows[0].brand ? `/brand/${String(rows[0].brand).toLowerCase()}` : '',
+    rows[0].category_slug ? `/catalogue/${rows[0].category_slug}` : '',
+    rows[0].category_slug && rows[0].subcategory_slug ? `/catalogue/${rows[0].category_slug}/${rows[0].subcategory_slug}` : '',
+  ]);
 
   return NextResponse.json({ ok: true });
 }

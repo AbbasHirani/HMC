@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { sql } from '@/lib/db';
+import { getIndexNowConfig } from '@/lib/indexnow';
 import MigrateBtn from './MigrateBtn';
+import IndexNowBtn from './IndexNowBtn';
 
 async function getStats() {
   try {
@@ -25,6 +27,7 @@ async function getStats() {
 
 export default async function AdminDashboard() {
   const stats = await getStats();
+  const indexNow = getIndexNowConfig();
 
   return (
     <>
@@ -69,6 +72,8 @@ export default async function AdminDashboard() {
         </div>
 
         <MigrateBtn />
+
+        <IndexNowBtn keyLocation={indexNow.keyLocation} keyFilePath={`/${indexNow.key}.txt`} />
 
         {stats.prods === 0 && (
           <div style={{ marginTop: 24, padding: 20, background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12, maxWidth: 640 }}>

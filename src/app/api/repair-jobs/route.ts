@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
+import { scheduleIndexNow } from '@/lib/indexnow';
 import { check, reqStr, optStr, optHttpUrl } from '@/lib/validate';
 
 async function ensureBeforeColumns() {
@@ -73,5 +74,6 @@ export async function POST(req: NextRequest) {
 
   revalidatePath('/services');
   revalidatePath('/ta/services');
+  scheduleIndexNow(['/services', '/ta/services']);
   return NextResponse.json(rows[0], { status: 201 });
 }

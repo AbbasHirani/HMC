@@ -3,6 +3,7 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { sql } from '@/lib/db';
 import { recordRedirects } from '@/lib/redirects';
 import { deleteFromCloudinary } from '@/lib/cloudinary';
+import { scheduleIndexNow } from '@/lib/indexnow';
 import { check, reqStr, optHttpUrl } from '@/lib/validate';
 
 type Params = { params: Promise<{ id: string }> };
@@ -63,6 +64,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
     revalidatePath(`/brand/${prevSlug}`);
   }
 
+  scheduleIndexNow([
+    '/',
+    '/brands',
+    '/catalogue',
+    `/brand/${body.slug}`,
+    prevSlug !== body.slug ? `/brand/${prevSlug}` : '',
+  ]);
+
   return NextResponse.json({ ok: true });
 }
 
@@ -82,6 +91,13 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   revalidatePath('/brands');
   revalidatePath('/catalogue');
   if (rows[0].slug) revalidatePath(`/brand/${rows[0].slug}`);
+
+  scheduleIndexNow([
+    '/',
+    '/brands',
+    '/catalogue',
+    rows[0].slug ? `/brand/${rows[0].slug}` : '',
+  ]);
 
   return NextResponse.json({ ok: true });
 }

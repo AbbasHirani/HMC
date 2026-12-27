@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
+import { scheduleIndexNow } from '@/lib/indexnow';
 import { check, reqStr, optStr, optNum, optArrayMax } from '@/lib/validate';
 
 export async function GET(req: NextRequest) {
@@ -101,6 +102,15 @@ export async function POST(req: NextRequest) {
     revalidatePath(`/catalogue/${body.categorySlug}/${body.subcategorySlug}`);
   }
   if (body.brand) revalidatePath(`/brand/${String(body.brand).toLowerCase()}`);
+
+  scheduleIndexNow([
+    '/',
+    '/catalogue',
+    `/product/${body.slug}`,
+    body.categorySlug ? `/catalogue/${body.categorySlug}` : '',
+    body.categorySlug && body.subcategorySlug ? `/catalogue/${body.categorySlug}/${body.subcategorySlug}` : '',
+    body.brand ? `/brand/${String(body.brand).toLowerCase()}` : '',
+  ]);
 
   return NextResponse.json({ ...r, _id: r.id }, { status: 201 });
 }

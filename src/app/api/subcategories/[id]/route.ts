@@ -3,6 +3,7 @@ import { sql } from '@/lib/db';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { recordRedirects } from '@/lib/redirects';
 import { deleteFromCloudinary } from '@/lib/cloudinary';
+import { scheduleIndexNow } from '@/lib/indexnow';
 import { check, reqStr, optStr, optHttpUrl } from '@/lib/validate';
 
 type Params = { params: Promise<{ id: string }> };
@@ -77,6 +78,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     revalidatePath(`/catalogue/${catSlug}/${body.slug}`);
     if (prevSlug !== body.slug) revalidatePath(`/catalogue/${catSlug}/${prevSlug}`);
   }
+  scheduleIndexNow([
+    '/',
+    '/catalogue',
+    catSlug ? `/catalogue/${catSlug}` : '',
+    catSlug ? `/catalogue/${catSlug}/${body.slug}` : '',
+    catSlug && prevSlug !== body.slug ? `/catalogue/${catSlug}/${prevSlug}` : '',
+  ]);
   return NextResponse.json({ ok: true });
 }
 
@@ -101,5 +109,11 @@ export async function DELETE(_: NextRequest, { params }: Params) {
     revalidatePath(`/catalogue/${existing[0].category_slug}`);
     revalidatePath(`/catalogue/${existing[0].category_slug}/${existing[0].slug}`);
   }
+  scheduleIndexNow([
+    '/',
+    '/catalogue',
+    existing[0].category_slug ? `/catalogue/${existing[0].category_slug}` : '',
+    existing[0].category_slug ? `/catalogue/${existing[0].category_slug}/${existing[0].slug}` : '',
+  ]);
   return NextResponse.json({ ok: true });
 }

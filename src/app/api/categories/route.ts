@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { revalidatePath, revalidateTag } from 'next/cache';
+import { scheduleIndexNow } from '@/lib/indexnow';
 import { check, reqStr, optStr, optHttpUrl } from '@/lib/validate';
 
 export async function GET() {
@@ -35,5 +36,7 @@ export async function POST(req: NextRequest) {
   revalidateTag('categories', 'max');
   revalidatePath('/');
   revalidatePath('/catalogue');
+  revalidatePath(`/catalogue/${body.slug}`);
+  scheduleIndexNow(['/', '/catalogue', `/catalogue/${body.slug}`]);
   return NextResponse.json({ ...r, _id: r.id }, { status: 201 });
 }

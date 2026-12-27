@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
+import { scheduleIndexNow } from '@/lib/indexnow';
 import { check, reqStr, optHttpUrl } from '@/lib/validate';
 
 export async function GET() {
@@ -27,5 +28,6 @@ export async function POST(req: NextRequest) {
   revalidatePath('/');
   revalidatePath('/brands');
   revalidatePath(`/brand/${body.slug}`);
+  scheduleIndexNow(['/', '/brands', `/brand/${body.slug}`]);
   return NextResponse.json({ ...rows[0], _id: rows[0].id }, { status: 201 });
 }

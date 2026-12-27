@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { revalidatePath, revalidateTag } from 'next/cache';
+import { scheduleIndexNow } from '@/lib/indexnow';
 import { check, reqStr, optStr, optHttpUrl } from '@/lib/validate';
 
 export async function GET(req: NextRequest) {
@@ -43,5 +44,15 @@ export async function POST(req: NextRequest) {
   revalidateTag('categories', 'max');
   revalidatePath('/');
   revalidatePath('/catalogue');
+  if (categorySlug) {
+    revalidatePath(`/catalogue/${categorySlug}`);
+    revalidatePath(`/catalogue/${categorySlug}/${body.slug}`);
+  }
+  scheduleIndexNow([
+    '/',
+    '/catalogue',
+    categorySlug ? `/catalogue/${categorySlug}` : '',
+    categorySlug ? `/catalogue/${categorySlug}/${body.slug}` : '',
+  ]);
   return NextResponse.json({ ...r, _id: r.id, categoryId: r.category_id }, { status: 201 });
 }

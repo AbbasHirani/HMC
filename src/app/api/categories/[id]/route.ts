@@ -3,6 +3,7 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { sql } from '@/lib/db';
 import { recordRedirects } from '@/lib/redirects';
 import { deleteFromCloudinary } from '@/lib/cloudinary';
+import { scheduleIndexNow } from '@/lib/indexnow';
 import { check, reqStr, optStr, optHttpUrl } from '@/lib/validate';
 
 type Params = { params: Promise<{ id: string }> };
@@ -74,6 +75,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   revalidatePath('/');
   revalidatePath('/catalogue');
   revalidatePath(`/catalogue/${body.slug}`);
+  const movedPaths: string[] = [];
   if (slugChanged) {
     // The subcategory pages live under the category's slug, so they move too.
     const subs = await sql`SELECT slug FROM subcategories WHERE category_id = ${id}`;
@@ -82,8 +84,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
       ...subs.map((s): [string, string] => [`/catalogue/${prevSlug}/${s.slug}`, `/catalogue/${body.slug}/${s.slug}`]),
     ];
     await recordRedirects(moves);
-    for (const [from] of moves) revalidatePath(from);
+    for (const [from, to] of moves) {
+      revalidatePath(from);
+      movedPaths.push(from, to);
+    }
   }
+  scheduleIndexNow(['/', '/catalogue', `/catalogue/${body.slug}`, ...movedPaths]);
   return NextResponse.json({ ok: true });
 }
 
@@ -110,5 +116,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   revalidatePath('/');
   revalidatePath('/catalogue');
   revalidatePath(`/catalogue/${rows[0].slug}`);
+  scheduleIndexNow(['/', '/catalogue', `/catalogue/${rows[0].slug}`]);
   return NextResponse.json({ ok: true });
 }

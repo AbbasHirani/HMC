@@ -8,7 +8,7 @@ import { getBrands, getProducts } from '@/lib/queries';
 import { jsonLd } from '@/lib/jsonLd';
 import { cdn } from '@/lib/img';
 
-export const revalidate = 60;
+export const revalidate = 86400;
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://hiranimarketingcombines.in';
 

@@ -9,7 +9,7 @@ import { sql } from '@/lib/db';
 import RepairJobsCarousel from '@/components/RepairJobsCarousel';
 import { jsonLd } from '@/lib/jsonLd';
 
-export const revalidate = 60;
+export const revalidate = 86400;
 
 export const metadata: Metadata = {
   title: { absolute: 'Pump Repair & Hydro Test Pump Service in Chennai' },

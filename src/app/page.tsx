@@ -69,7 +69,8 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 60;
+// Admin saves call revalidatePath/revalidateTag immediately; 24h fallback avoids excess ISR writes.
+export const revalidate = 86400;
 
 export default async function HomePage() {
   const [categories, allProducts] = await Promise.all([

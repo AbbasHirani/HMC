@@ -13,7 +13,7 @@ import { buildSubcategoryDescription, truncateAtWord } from '@/lib/seoContent';
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://hiranimarketingcombines.in';
 
-export const revalidate = 60;
+export const revalidate = 86400;
 
 type Props = { params: Promise<{ category: string; subcategory: string }> };
 

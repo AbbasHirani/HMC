@@ -8,7 +8,7 @@ import { getBrands, getCategories, getProducts, getUseCaseFilters } from '@/lib/
 
 const BASE_DESC = 'Shop water pumps, RO & filtration systems, fountains, pressure washers, air compressors and hydraulic equipment in Chennai. 70+ products from Kent, CRI, Grundfos, Kirloskar and more. Workshop repair at Parrys.';
 
-export const revalidate = 60;
+export const revalidate = 86400;
 
 // `/catalogue?cat=X` and `?cat=X&sub=Y` are permanently redirected to the
 // path-based routes in next.config.ts, so those params never reach this page —

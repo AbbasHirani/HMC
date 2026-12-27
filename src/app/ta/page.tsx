@@ -30,7 +30,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 60;
+export const revalidate = 86400;
 
 // Tamil mirror of the homepage. Product/category names stay in English —
 // that is how Tamil Nadu trade actually reads them.

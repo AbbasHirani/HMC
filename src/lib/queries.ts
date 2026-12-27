@@ -41,7 +41,8 @@ export const getCategories: () => Promise<Category[]> = unstable_cache(
     });
   },
   ['categories'],
-  { revalidate: 60, tags: ['categories'] }
+  // On-demand revalidateTag runs on admin edits; 24h fallback limits ISR writes.
+  { revalidate: 86400, tags: ['categories'] }
 );
 
 export const getBrands: () => Promise<Brand[]> = unstable_cache(
@@ -59,7 +60,7 @@ export const getBrands: () => Promise<Brand[]> = unstable_cache(
     }));
   },
   ['brands'],
-  { revalidate: 60, tags: ['brands'] }
+  { revalidate: 86400, tags: ['brands'] }
 );
 
 type ProductOpts = { categorySlug?: string; subcategorySlug?: string; brandSlug?: string; featured?: boolean };
@@ -90,7 +91,7 @@ export const getProducts: (opts?: ProductOpts) => Promise<Product[]> = unstable_
     return rows.map(toProduct);
   },
   ['products'],
-  { revalidate: 60, tags: ['products'] }
+  { revalidate: 86400, tags: ['products'] }
 );
 
 export async function findProductBySlug(slug: string): Promise<Product | undefined> {
@@ -155,7 +156,7 @@ const _cachedUseCaseData = unstable_cache(
     };
   },
   ['use-case-filters'],
-  { revalidate: 60, tags: ['use-cases'] }
+  { revalidate: 86400, tags: ['use-cases'] }
 );
 
 export async function getUseCaseFilters(): Promise<{

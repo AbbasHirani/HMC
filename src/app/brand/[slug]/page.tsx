@@ -11,7 +11,7 @@ import { jsonLd } from '@/lib/jsonLd';
 import { cdn } from '@/lib/img';
 import Link from 'next/link';
 
-export const revalidate = 60;
+export const revalidate = 86400;
 
 type Props = { params: Promise<{ slug: string }> };
 

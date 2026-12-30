@@ -41,7 +41,10 @@ function UrlFilterSync({ onSync }: { onSync: (v: UrlFilters) => void }) {
 
 interface Props {
   categories: Category[];
+  /** Every product on /catalogue; only the category's own on category pages. */
   products: Product[];
+  /** Products per category across the whole site, for the sidebar. */
+  counts: Record<string, number>;
   brands?: Pick<Brand, 'name' | 'slug'>[];
   useCases?: UseCaseOpt[];
   /** Slug pre-selected from the URL path (e.g. /catalogue/chemical-pumps). */
@@ -52,7 +55,7 @@ interface Props {
   titleAs?: 'h1' | 'h2';
 }
 
-export default function CatalogueClient({ categories, products: allProducts, brands, useCases = [], initialCat, initialSub, titleAs = 'h1' }: Props) {
+export default function CatalogueClient({ categories, products: allProducts, counts, brands, useCases = [], initialCat, initialSub, titleAs = 'h1' }: Props) {
   const router = useRouter();
 
   const [cat, setCat] = useState<string | null>(initialCat ?? null);
@@ -114,18 +117,22 @@ export default function CatalogueClient({ categories, products: allProducts, bra
   const ucsInUse = useCases.filter(u => baseProducts.some(p => p.ucSlugs?.includes(u.slug)));
 
   const catName = (slug: string) => categories.find(c => c.slug === slug)?.name ?? slug;
-  const catProdCount = (slug: string) => allProducts.filter(p => p.cat === slug).length;
+  const catProdCount = (slug: string) => counts[slug] ?? 0;
+  const totalCount = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  // A category page only has its own products, so picking another one in the
+  // sidebar has nothing to show until that page arrives.
+  const pending = !!initialCat && cat !== initialCat;
   const subProdCount = (catSlug: string, subSlug: string) => allProducts.filter(p => p.cat === catSlug && p.sub === subSlug).length;
 
   // Card-view categories show one card per group; picking a group, searching or
   // filtering goes back to a product list. Empty groups are left out.
   const shownCats = categories.filter(c => catProdCount(c.slug) > 0);
-  const showCategoryCards = !cat && !q.trim() && !brand && !uc && shownCats.length > 0;
+  const showCategoryCards = !pending && !cat && !q.trim() && !brand && !uc && shownCats.length > 0;
   const cardView = !!cat && CARD_VIEW_CATEGORIES.includes(cat);
   const shownSubs = cardView ? subs.filter(s => s.slug === sub || subProdCount(cat!, s.slug) > 0) : subs;
-  const showCards = cardView && !sub && !q.trim() && !brand && !uc && shownSubs.length > 0;
+  const showCards = !pending && cardView && !sub && !q.trim() && !brand && !uc && shownSubs.length > 0;
   // Products that belong to no group would otherwise be unreachable here.
-  const listed = showCategoryCards
+  const listed = showCategoryCards || pending
     ? []
     : showCards
       ? products.filter(p => !subs.some(s => s.slug === p.sub))
@@ -186,7 +193,7 @@ export default function CatalogueClient({ categories, products: allProducts, bra
               <div className="fgroup">
                 <h4>Categories</h4>
                 <button className={`filter-link${!cat ? ' on' : ''}`} onClick={() => { setCat(null); setSub(null); }}>
-                  All products <span>{allProducts.length}</span>
+                  All products <span>{totalCount}</span>
                 </button>
                 {categories.map(c => (
                   <button
@@ -271,7 +278,7 @@ export default function CatalogueClient({ categories, products: allProducts, bra
               <div className="sticky-mobile-header">
                 <div className="list-toolbar">
                   <span className="lt-count desktop-only">
-                    {showCategoryCards
+                    {pending ? null : showCategoryCards
                       ? <><b>{shownCats.length}</b> categories · {products.length} products</>
                       : <><b>{products.length}</b> products</>}
                   </span>
@@ -289,7 +296,7 @@ export default function CatalogueClient({ categories, products: allProducts, bra
                 {/* Mobile categories removed */}
               </div>
 
-              {cat && shownSubs.length > 0 && !showCards && (
+              {!pending && cat && shownSubs.length > 0 && !showCards && (
                 <div className="chips-row desktop-only">
                   <button className={`fchip${!sub ? ' on' : ''}`} onClick={() => setSub(null)}>All {catName(cat)}</button>
                   {shownSubs.map(s => (
@@ -333,6 +340,8 @@ export default function CatalogueClient({ categories, products: allProducts, bra
                 <div className="prod-grid">
                   {listed.map(p => <ProductCard key={p.slug} p={p} />)}
                 </div>
+              ) : pending ? (
+                <div className="empty">Loading products…</div>
               ) : !showCards && !showCategoryCards && (
                 <div className="empty">No products match — try another search or category.</div>
               )}
@@ -370,7 +379,7 @@ export default function CatalogueClient({ categories, products: allProducts, bra
             <div style={{ overflowY: 'auto', padding: '20px 20px 8px', flex: 1 }}>
               <div style={{ borderBottom: '1px solid #e8eaf0', paddingBottom: 16, marginBottom: 16 }}>
                 <div style={{ fontSize: 11, letterSpacing: '.1em', textTransform: 'uppercase', color: '#94a3b8', marginBottom: 10, fontFamily: 'var(--font-head)', fontWeight: 800 }}>Categories</div>
-                <button className={`filter-link${!cat ? ' on' : ''}`} onClick={() => { setCat(null); setSub(null); }}>All products <span>{allProducts.length}</span></button>
+                <button className={`filter-link${!cat ? ' on' : ''}`} onClick={() => { setCat(null); setSub(null); }}>All products <span>{totalCount}</span></button>
                 {categories.map(c => (
                   <button key={c.slug} className={`filter-link${cat === c.slug ? ' on' : ''}`} onClick={() => { setCat(c.slug); setSub(null); }}>
                     {c.name} <span>{catProdCount(c.slug)}</span>

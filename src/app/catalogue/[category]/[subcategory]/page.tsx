@@ -7,6 +7,7 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import CTABand from '@/components/CTABand';
 import CatalogueClient from '../../CatalogueClient';
+import { countByCategory, toCardProduct, toNavCategories } from '@/lib/catalogueData';
 import { getBrands, getCategories, getProducts, getUseCaseFilters } from '@/lib/queries';
 import { jsonLd } from '@/lib/jsonLd';
 import { buildSubcategoryDescription, truncateAtWord } from '@/lib/seoContent';
@@ -82,9 +83,8 @@ export default async function SubcategoryPage({ params }: Props) {
     notFound();
   }
 
-  for (const p of products) {
-    p.ucSlugs = ucFilters.byProduct.get(p._id) ?? [];
-  }
+  // Only what the cards need is sent to the browser.
+  const cards = products.filter(p => p.cat === category).map(p => toCardProduct(p, ucFilters.byProduct.get(p._id)));
 
   const h1 = `${subObj.name} in Chennai`;
   // Visitors read the admin's Description; the SEO meta description is for
@@ -128,9 +128,10 @@ export default async function SubcategoryPage({ params }: Props) {
         }
       >
         <CatalogueClient
-          categories={categories}
-          products={products}
-          brands={brands}
+          categories={toNavCategories(categories)}
+          products={cards}
+          counts={countByCategory(products)}
+          brands={brands.map(b => ({ name: b.name, slug: b.slug }))}
           useCases={ucFilters.options}
           initialCat={category}
           initialSub={subcategory}

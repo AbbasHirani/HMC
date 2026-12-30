@@ -4,6 +4,7 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import CTABand from '@/components/CTABand';
 import CatalogueClient from './CatalogueClient';
+import { countByCategory, toCardProduct, toNavCategories } from '@/lib/catalogueData';
 import { getBrands, getCategories, getProducts, getUseCaseFilters } from '@/lib/queries';
 
 const BASE_DESC = 'Shop water pumps, RO & filtration systems, fountains, pressure washers, air compressors and hydraulic equipment in Chennai. 70+ products from Kent, CRI, Grundfos, Kirloskar and more. Workshop repair at Parrys.';
@@ -33,17 +34,16 @@ export default async function CataloguePage() {
     getUseCaseFilters(),
   ]);
 
-  // Attach use-case slugs so the client can filter by them.
-  for (const p of products) {
-    p.ucSlugs = ucFilters.byProduct.get(p._id) ?? [];
-  }
+  // Only what the cards need is sent to the browser.
+  const cards = products.map(p => toCardProduct(p, ucFilters.byProduct.get(p._id)));
 
   return (
     <>
       <Header active="products" />
       <main>
       <Suspense fallback={<div style={{ padding: '80px 0', textAlign: 'center', color: 'var(--muted)' }}>Loading products…</div>}>
-        <CatalogueClient categories={categories} products={products} brands={brands} useCases={ucFilters.options} />
+        <CatalogueClient categories={toNavCategories(categories)} products={cards}
+          counts={countByCategory(products)} brands={brands.map(b => ({ name: b.name, slug: b.slug }))} useCases={ucFilters.options} />
       </Suspense>
       <CTABand />
       </main>
